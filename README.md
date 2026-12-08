@@ -1,0 +1,143 @@
+# Babel
+
+A deterministic language-spread strategy sim. You seed a tongue into a world of
+rival languages and race the ecology: spread, compete, drift, overextend, and
+watch isoglosses move across the map. It is Plague Inc.'s loop with language as
+the pathogen — except there is no single cure. Several languages are simulated
+at once; identical ones force you to change to win, different ones compete for
+the same speakers. Geography seeds what each tongue is made of and how strong
+it starts. Spread too far and your fringes drift into dialects, then into
+rivals of your own.
+
+Same seed, same universe, same history. Every visible number is a projection of
+the simulation's ledger, and every "why" has a named answer.
+
+## Quick start
+
+Requires Node.js 18+.
+
+```bash
+npm install
+npm run build
+npm test          # 37-check headless suite: determinism, spread, drift, outcome
+npm start         # play the CLI
+```
+
+A first session worth having:
+
+```
+new myworld 42        # seed a world (seed optional)
+map                   # the world, tinted by dominant tongue
+legend                # every tongue and its colour
+status                # your tongue, salience, upgrades, standing
+step 5                # let five generations pass
+run 20                # let time flow up to 20 turns, reporting news
+why Markmál Isvik32   # why does this tongue hold this place?
+whydrift Markmál      # which places are pulling away?
+whyover Markmál       # which fringes cost value?
+upgrade sound         # spend salience to deepen a branch
+save myworld          # keep it
+```
+
+Any name takes a partial match — `why Mark Isvik` finds Markmál at Isvik.
+
+## How it plays
+
+- **You are one tongue.** By default the crossroads tongue, Markmál, but `pick`
+  any living tongue. You earn **salience** each turn from speakers, reach and
+  cohesion, and spend it on three upgrade branches.
+- **The world is an ecology.** Four or five rival tongues spread, compete and
+  drift on their own. They are not a cure bar; they are agents. An identical
+  rival means you must keep changing to stay the fitter form; a different rival
+  means you fight for prestige and reach, not the same speakers.
+- **Geography is fate.** A tongue's lexicon and strength are derived from where
+  it was born — the north gets ice and sea words, the crossroads gets borrowings,
+  the isolated reach keeps archaic speech. Read a tongue's words and you can tell
+  where it came from.
+- **Spread has a cost.** Reach grows your strongholds, but fringes drift. Push
+  too wide and **overextension** cuts your salience and births dialects — and,
+  given enough isolation and drift, dialects become independent rivals. Your
+  expansion seeds your competitors.
+- **Rivals act.** They do not sit still: a tongue that is overextended
+  consolidates, a thin one expands, otherwise it competes. The ecology is
+  inhabited, not merely diffused.
+- **Tongues fuse.** Where two tongues both hold ground, they can fuse into a
+  **creole** — a new tongue blending both. Fusion is a path to victory that is
+  not absorption: two making something neither was.
+- **Meaning borrows.** Invest in the meaning branch and your tongue lifts words
+  from rivals it shares ground with. The lexicon grows by contact.
+- **The world shocks.** Plague silences, migration carries, conquest seizes.
+  Events rattle the ecology and give you something to react to.
+- **It ends.** Win by dominance (most of the world speaks you), by covering the
+  map with strongholds, or by absorbing every rival. Lose when you are displaced
+  to a handful of speakers. If the ecology stalemaches, the leading tongue takes
+  it after 50 turns.
+- **Or just watch.** `observe` runs the same engine with no hands on the knobs —
+  the pure simulation mode, the observatory the engine was built to support.
+
+## Commands
+
+```
+world
+  new <name> [seed]        seed a new world
+  load <name>              load a saved world
+  save [name]              save the current world
+  saves                    list saved worlds
+
+look
+  map                      the world map, tinted by dominant tongue
+  legend                   every tongue and its colour
+  status                   turn, salience, upgrades, outcome
+  news [n]                 the last n news items
+  inspect <tongue>         a tongue's detail card
+  place <place>            a place's detail card
+  why <tongue> <place>     why this tongue has this uptake here
+  whydrift <tongue>        which places are pulling away
+  whyover <tongue>         which fringes cost value
+
+play
+  pick <tongue>            take up a tongue as your own
+  upgrade <sound|form|meaning>   spend salience to deepen a branch
+  step <n>                 advance n turns
+  run [n]                  let time flow up to n turns or until it ends
+  observe [seed] [n]       the observatory: run a seeded world with no player,
+                           watching the ecology resolve on its own
+  quit                     leave
+```
+
+## Architecture
+
+The engine is the project; the CLI is a thin skin over it.
+
+```
+src/core/
+  types.ts       — the ledger: locations, edges, languages, upgrades, state
+  rng.ts         — seeded LCG; deterministic sub-streams per purpose
+  geography.ts   — geography seeds lexicon, strength, drift resistance, fit
+  worldgen.ts    — map, contact network, geography-derived starting tongues
+  sim.ts         — the turn: spread, compete, fuse, borrow, event, drift,
+                   dialect, overextend, rival AI, win/lose
+  explain.ts     — why-at, why-drift, why-overextension, why-language
+  save.ts        — versioned JSON under saves/
+src/cli/
+  views.ts       — map, legend, status, news, detail cards (ANSI colour)
+  main.ts        — the REPL, including the observatory mode
+src/tests/
+  run_tests.ts   — 41-check headless suite
+```
+
+Determinism is a contract, not a feature: the per-turn RNG is derived from
+`(seed, turn)`, world generation from the master seed, and two runs of the same
+seed are byte-identical. The test suite checks it.
+
+## Status
+
+MVP, second pass. The full loop plays: seeded worlds, a living ecology of rival
+tongues that act on their own, geography-derived lexicons, spread and
+competition, fusion into creoles, borrowing by contact, world events, drift and
+dialects, overextension that births rivals, salience and three upgrade branches,
+win and loss, explainable causes, save/load, determinism, and a knob-free
+observatory mode. Balance is deliberate but tunable — the constants at the top
+of `src/core/sim.ts` are the dials.
+
+See `design.md` for the vision and the mechanics behind it.

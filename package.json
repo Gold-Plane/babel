@@ -1,0 +1,23 @@
+{
+  "name": "babel",
+  "version": "0.1.0",
+  "description": "A deterministic language-spread strategy sim. Seed tongues, race the ecology, watch isoglosses move.",
+  "type": "module",
+  "main": "dist/cli/main.js",
+  "bin": {
+    "babel": "dist/cli/main.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/cli/main.js",
+    "test": "tsc -p tsconfig.json && node dist/tests/run_tests.js",
+    "play": "node dist/cli/main.js"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.0",
+    "@types/node": "^20.11.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

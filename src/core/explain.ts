@@ -1,0 +1,119 @@
+// Babel — explain. Every visible number is a projection; this names the causes.
+
+import { GameState } from "./types.js";
+import { geoFit } from "./geography.js";
+
+export interface WhyResult {
+  lines: string[];
+}
+
+/** Why does this tongue have this uptake at this place? */
+export function whyAt(state: GameState, langId: string, locId: string): WhyResult {
+  const lang = state.languages.find((l) => l.id === langId);
+  const loc = state.locations.find((l) => l.id === locId);
+  if (!lang || !loc) return { lines: ["No such tongue or place."] };
+
+  const lines: string[] = [];
+  const n = loc.speakers[lang.id] ?? 0;
+  const share = loc.totalSpeakers > 0 ? n / loc.totalSpeakers : 0;
+  lines.push(`${lang.name} at ${loc.name}: ${Math.round(n)} speakers (${Math.round(share * 100)}% of the ${Math.round(loc.totalSpeakers)} here).`);
+
+  // Incoming pull from neighbours.
+  const neighbours = state.edges.filter((e) => e.from === locId || e.to === locId);
+  lines.push("Contact:");
+  for (const e of neighbours) {
+    const otherId = e.from === locId ? e.to : e.from;
+    const other = state.locations.find((l) => l.id === otherId)!;
+    const otherN = other.speakers[lang.id] ?? 0;
+    if (otherN <= 0) continue;
+    const fit = geoFit(lang.lexicon.bias, loc.geo);
+    lines.push(
+      `  from ${other.name} (${e.type}, strength ${e.strength.toFixed(2)}): ${Math.round(otherN)} speakers nearby, geography fit ${(fit * 100).toFixed(0)}%.`,
+    );
+  }
+
+  // Geography fit summary.
+  const fit = geoFit(lang.lexicon.bias, loc.geo);
+  lines.push(`Geography: ${loc.geo.join(", ") || "open"} — fit ${(fit * 100).toFixed(0)}% for this tongue's bias (${lang.lexicon.bias.join(", ")}).`);
+
+  // Drift.
+  const d = loc.drift[lang.id] ?? 0;
+  if (d > 0) {
+    lines.push(`Drift: this place's variant of ${lang.name} has drifted ${(d * 100).toFixed(0)}% from the core.`);
+  }
+
+  // Prestige.
+  lines.push(`Prestige of ${lang.name}: ${lang.prestige}.`);
+
+  return { lines };
+}
+
+/** Why is this tongue drifting? Which places are pulling away? */
+export function whyDrift(state: GameState, langId: string): WhyResult {
+  const lang = state.languages.find((l) => l.id === langId);
+  if (!lang) return { lines: ["No such tongue."] };
+  const lines: string[] = [];
+  lines.push(`${lang.name} drift — mean ${(lang.driftMean * 100).toFixed(0)}%, overextension ${(lang.overextension * 100).toFixed(0)}%.`);
+
+  const drifting = state.locations
+    .filter((l) => (l.drift[lang.id] ?? 0) > 0.1)
+    .sort((a, b) => (b.drift[lang.id] ?? 0) - (a.drift[lang.id] ?? 0));
+
+  if (drifting.length === 0) {
+    lines.push("No place has drifted yet — speech is cohesive.");
+    return { lines };
+  }
+
+  lines.push("Places pulling away:");
+  for (const l of drifting.slice(0, 8)) {
+    const d = l.drift[lang.id] ?? 0;
+    const iso = isolationOf(state, l.id);
+    lines.push(
+      `  ${l.name} (${l.geo.join(", ")}): drift ${(d * 100).toFixed(0)}%, isolation ${(iso * 100).toFixed(0)}%.`,
+    );
+  }
+  return { lines };
+}
+
+/** Why is this tongue overextended? Which fringes cost value? */
+export function whyOverextension(state: GameState, langId: string): WhyResult {
+  const lang = state.languages.find((l) => l.id === langId);
+  if (!lang) return { lines: ["No such tongue."] };
+  const lines: string[] = [];
+  lines.push(
+    `${lang.name} overextension: ${(lang.overextension * 100).toFixed(0)}% of its ${lang.strongholds.length + lang.dialects.length} places are fringe. Cohesion penalty cuts salience by ~${Math.round(lang.overextension * 50)}%.`,
+  );
+  if (lang.dialects.length === 0) {
+    lines.push("No dialectal fringes yet — reach is still cohesive.");
+    return { lines };
+  }
+  lines.push("Dialectal fringes:");
+  for (const id of lang.dialects.slice(0, 8)) {
+    const l = state.locations.find((x) => x.id === id)!;
+    lines.push(`  ${l.name} (${l.geo.join(", ")}) — drift ${((l.drift[lang.id] ?? 0) * 100).toFixed(0)}%.`);
+  }
+  return { lines };
+}
+
+function isolationOf(state: GameState, locId: string): number {
+  const strengths = state.edges
+    .filter((e) => e.from === locId || e.to === locId)
+    .map((e) => e.strength);
+  if (strengths.length === 0) return 1;
+  const avg = strengths.reduce((s, n) => s + n, 0) / strengths.length;
+  return Math.max(0, 1 - avg);
+}
+
+export function whyLanguage(state: GameState, langId: string): WhyResult {
+  const lang = state.languages.find((l) => l.id === langId);
+  if (!lang) return { lines: ["No such tongue."] };
+  const lines: string[] = [];
+  lines.push(`${lang.name}${lang.isDialect ? " (dialect)" : ""}${lang.parent ? ` — branched from ${state.languages.find((l) => l.id === lang.parent)?.name}` : ""}`);
+  lines.push(`  Origin: ${state.locations.find((l) => l.id === lang.origin)?.name}`);
+  lines.push(`  Speakers: ${Math.round(lang.speakers)} (${Math.round((lang.speakers / (state.worldSpeakers || 1)) * 100)}% of the world)`);
+  lines.push(`  Strongholds: ${lang.strongholds.length}  Fringes: ${lang.dialects.length}  Overextension: ${(lang.overextension * 100).toFixed(0)}%`);
+  lines.push(`  Prestige: ${lang.prestige}  Drift mean: ${(lang.driftMean * 100).toFixed(0)}%`);
+  lines.push(`  Bias: ${lang.lexicon.bias.join(", ")}`);
+  lines.push(`  Words: ${lang.lexicon.words.slice(0, 8).join(", ")}…`);
+  return { lines };
+}

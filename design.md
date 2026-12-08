@@ -1,0 +1,186 @@
+# Babel — design document
+
+A deterministic language-spread strategy sim. Plague Inc.'s loop, with language
+as the pathogen — but no single cure, and a world of rival tongues all simulated
+at once.
+
+## One line
+
+Seed a tongue into a world of rivals, race the ecology across a map of places
+and contact routes, and watch isoglosses move — until one tongue covers the
+world, absorbs its rivals, or is displaced to silence.
+
+## The differentiator: an ecology, not a cure bar
+
+Plague Inc.'s biggest simplification is the single cure bar racing your spread.
+Babel replaces it with **several languages simulated at once**, each an agent
+with its own geography, lexicon, strength and drift. Two contact dynamics fall
+out, and they are the real ones:
+
+- **Identical rival → Red Queen.** When a competing tongue is identical to
+  yours, standing still loses; you must keep changing to stay the fitter form.
+  Frequency-dependent, an arms race. The player feels it as "I have to keep
+  evolving or it catches me."
+- **Different rival → niche competition.** Rivals occupy different registers and
+  geographies; they do not fight for the same speakers head-on, they fight for
+  prestige and reach. Coexistence by specialization, competition for standing.
+
+So the world is not "you vs a cure." It is an ecology where every tongue is an
+agent, and you can watch rivals rise, collide, fuse and fall independently. That
+is the observatory pleasure living inside the campaign.
+
+## Geography seeds language
+
+The seed is not arbitrary; it is **caused**. A tongue's lexicon, phonological
+conservatism and starting strength are derived from where it was born:
+
+- The north / arctic coast gets ice, frost, seal and sea words.
+- The crossroads gets market, road, stranger, toll — borrow-heavy, prestige-soaked.
+- The mountain pass gets stone, crest, scree, spring.
+- The isolated reach keeps archaic, conservative speech and drifts slowly.
+
+The engine **generates caused vocabularies** from environment, climate, economy
+and contact — it never pastes a stereotype. (The "words for snow" example is the
+tired version of a true principle; derived lexicons never read as the cliché.)
+Geography also sets **competition style**: coast-vs-mountain rivals fight along
+different axes than two tongues from the same terrain. And it sets starting
+strength — a tongue rooted in a dense, well-connected, resource-rich place starts
+with more speakers and more spread capacity.
+
+The payoff is legibility: read a tongue's words and you can tell where it came
+from, before you inspect it. That is the "inspect and see why" pleasure, earned.
+
+## Dialects and overextension: the strategy core
+
+This is the mechanic that makes it a *strategy* game rather than a diffusion
+toy. The feedback loop:
+
+1. **Spread wide** → your tongue reaches many places, gaining reach and
+   strongholds.
+2. **Fringes drift** → places far from your core and weakly connected diverge
+   phonologically; they become dialects.
+3. **Overextension costs** → the fraction of your places that are fringe cuts
+   your salience (the cohesion penalty). Reach and value are in tension.
+4. **Overextension births rivals** → given enough isolation and drift, a dialect
+   breaks away as an independent tongue. Your own expansion seeds your
+   competitors.
+
+The player's real decision every turn: push wide for reach and dominance, or
+stay compact and keep value high — knowing every dialectal fringe you gain is a
+small bet that it stays yours, or a slow bet that it becomes something else.
+Your win condition is in tension with your expansion. That is the deeper Plague
+instinct, and it is where the game stops being a clone.
+
+## The engine is the project
+
+The engine is mode-agnostic: it does not care whether you steer or watch. It
+simulates the ecology either way. So "game vs simulation" is a thin layer of
+*how much agency you expose*, not two builds. Babel ships as a **game first**,
+because the overextension, dialect and rival mechanics only bite when a player
+is making tradeoffs — they are design-tested by play. The observatory (a pure
+seeded run you watch without knobs) is a free downstream: the engine already
+simulates everything, so stripping the knobs gives you the sim almost free.
+
+Build the engine once; the framing is a choice of controls you can make late.
+
+## The observatory
+
+The same engine, no hands on the knobs. `observe [seed]` seeds a world and runs
+it to a verdict while reporting the ecology each turn — which tongues are rising,
+where the isoglosses are, what fused, what was absorbed — with no salience, no
+upgrades, no player. It is the pure simulation mode the engine was built to
+support, and it is how you watch a seed's history unfold without steering it.
+The observatory and the campaign share every line of the engine; the only
+difference is whether the controls are exposed.
+
+## Mechanics
+
+### Turn resolution (one generation)
+
+1. **Rival AI.** Each rival picks a stance from its state: overextended →
+   consolidate (grip strongholds, spread less); thin → expand (push hard);
+   otherwise compete. The player is steered by upgrades instead. This is the
+   light strategic layer that makes the ecology feel inhabited.
+2. **Pull.** Each place draws speakers from its neighbours, per tongue. Pull is
+   **sublinear in speakers** (diminishing returns on dominance) but carries
+   **momentum** — every stronghold a tongue holds lifts its pull, so a tongue
+   already ahead tends to stay ahead. The arms race, made explicit.
+3. **Diffuse, compete, drain.** Incoming pull lands even where a tongue is not
+   yet present — that is how it takes root in a new place. Outflow scales with
+   connectivity: well-connected places lose speakers fast, isolated ones hold
+   onto them so drift can take root. Locations are capacity-capped by population.
+4. **Fuse.** Where two tongues both hold ground (each at a quarter or more of
+   the place), they can fuse into a **creole** — a new tongue blending both
+   lexicons and biases, born from the speakers of both. Fusion is a path to
+   victory that is not absorption.
+5. **Borrow.** A tongue that invests in Meaning lifts words from rivals it shares
+   ground with. The lexicon grows by contact, scaled by the meaning tier.
+6. **Event.** Plague, migration or conquest — a seeded shock that silences,
+   carries or seizes speakers at a place. Events run on their own random stream
+   so the fusion burn cannot starve them.
+7. **Drift.** Isolated, weakly-connected speech diverges from its core. Drift is
+   steeply concentrated in isolation, so it gathers at fringes, not everywhere.
+8. **Dialect → rival.** A fringe past the dialect threshold is marked; past the
+   rival threshold, with enough isolation, it breaks away as an independent
+   tongue that spreads on its own.
+9. **Absorb.** A tongue that falls below the absorb floor is finished; its last
+   speakers take the local dominant tongue.
+10. **Salience.** The player's tongue earns salience from speakers, reach
+    (strongholds) and cohesion (penalised by overextension), scaled by prestige.
+11. **Outcome.** Win by dominance, by covering the map, or by absorption. Lose by
+    displacement. A stalemate breaker lets the leading tongue decide it after 50
+    turns.
+
+### Upgrades (three branches, Plague Inc. style)
+
+- **Sound** (phonology): faster, wider spread; more stable speech. The
+  "airborne" branch — cheap, fast.
+- **Form** (grammar/morphology): stronger grip against displacement, more
+  cohesion (slower dialect formation), more prestige. The "grip" branch.
+- **Meaning** (lexicon/semantics): more borrowing, wider geographic range, more
+  prestige. The "stickiness" branch — expensive, prestige-driven.
+
+Each branch has five tiers; cost escalates per tier. Only the player's tongue is
+steered by upgrades; rivals spread, compete, drift and fracture by the same
+engine without knobs.
+
+### Win and loss
+
+- **Win by dominance:** most of the world speaks your tongue.
+- **Win by coverage:** your isogloss holds half the map's strongholds.
+- **Win by absorption:** every rival tongue is finished.
+- **Lose by displacement:** your tongue is down to a handful of speakers.
+- **Stalemate breaker:** after 50 turns the leading tongue takes it.
+
+A tongue that is widespread but dominant nowhere is a lingua franca, not a
+defeat — the loss condition is speaker share, not strongholds alone.
+
+## Determinism
+
+Same seed, same universe, same history. World generation runs off the master
+seed; the per-turn RNG is derived from `(seed, turn)`; sub-streams are forked
+per purpose. Two runs of a seed are byte-identical. The test suite checks it, and
+it is the contract the whole project rests on — the same doctrine as the
+civilisation simulator Babel's author already maintains, pointed at language.
+
+## What is deliberately not here yet
+
+- **Rivals that spend.** Rivals take a stance each turn (consolidate / expand /
+  compete), but they do not yet bank and spend their own salience on upgrades the
+  way the player does. A deeper rival economy is a later phase.
+- **Creole naming and polish.** Creoles are born with a blunt portmanteau name;
+  a proper creole naming scheme and richer creole behaviour are deferred.
+- **Art and a graphical map.** The CLI map is the command screen for now; a
+  rendered map is a later phase.
+- **Larger worlds.** 24 places and five tongues is the tuning bed; bigger maps
+  and more tongues are a constants change once balance holds.
+- **Prestige as a live lever.** Prestige feeds pull and salience, but the player
+  cannot yet spend directly to raise or weaponise it.
+
+## The dials
+
+Balance lives in the constants at the top of `src/core/sim.ts`: diffusion,
+outflow, capacity, the sublinear pull exponent and scale, momentum per
+stronghold, drift base and isolation power, the dialect and rival thresholds,
+the absorb floor, the minimum turn before a dominance win, and the stalemate
+breaker. They are the tuning bed; the MVP is deliberately playable, not final.
