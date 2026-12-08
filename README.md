@@ -19,9 +19,32 @@ Requires Node.js 18+.
 ```bash
 npm install
 npm run build
-npm test          # 37-check headless suite: determinism, spread, drift, outcome
+npm test          # 45-check headless suite: determinism, spread, drift, outcome
 npm start         # play the CLI
+npm run web       # or play in the browser — builds, then serves http://localhost:8090
 ```
+
+### The web interface
+
+`npm run web` builds and serves a full graphical interface over the same engine —
+no terminal required. Open **http://localhost:8090** and you get:
+
+- **The map** — a 6×4 grid of places tinted by dominant tongue, with the contact
+  network drawn beneath. Click any place for its card and the causes behind it.
+- **Share over time** — the observatory view: one line per tongue, coloured to
+  match the map, plotting world speaker share against turn. Watch the ecology
+  rise, fracture, fuse into creoles (dashed lines) and fall, turn by turn.
+- **Controls** — Step, Run, and a **▶ watch** mode that steps turn by turn so the
+  ecology moves live. Three upgrade branches with tier pips and costs.
+- **Legend** — every tongue with its share, strongholds and a *pick* button.
+- **News** — the running log, colour-coded by fusion, event, upgrade, absorption.
+- **Detail cards** — click a place or a tongue for its ledger and the *why*
+  hooks (why here, why drift, why overextension, why this tongue).
+
+The web interface is a skin over the engine, exactly like the CLI: the server
+holds one world in memory and a small JSON API mutates it. Same seed, same
+universe, same history — in the browser or the terminal. Set `PORT` to change
+the port; `npm run serve` runs an already-built server.
 
 A first session worth having:
 
@@ -107,7 +130,7 @@ play
 
 ## Architecture
 
-The engine is the project; the CLI is a thin skin over it.
+The engine is the project; the CLI and the web interface are thin skins over it.
 
 ```
 src/core/
@@ -122,8 +145,21 @@ src/core/
 src/cli/
   views.ts       — map, legend, status, news, detail cards (ANSI colour)
   main.ts        — the REPL, including the observatory mode
+src/server/
+  server.ts      — zero-dependency HTTP server: static web/ + JSON API over
+                   one in-memory world, plus the share-over-time history
+web/
+  index.html     — the page
+  globals.js     — shared state, helpers, API client
+  map.js         — the 6x4 map with the contact network
+  chart.js       — the share-over-time chart
+  panels.js      — status, controls, legend, news
+  modal.js       — place/tongue detail cards and the why hooks
+  app.js         — orchestration, watch mode, event wiring
+  style.css      — dark, terminal-rooted theme
 src/tests/
-  run_tests.ts   — 41-check headless suite
+  run_tests.ts   — 45-check headless suite
+  balance_probe.ts — tuning tool: no-play vs scripted-play across seeds
 ```
 
 Determinism is a contract, not a feature: the per-turn RNG is derived from
@@ -132,12 +168,18 @@ seed are byte-identical. The test suite checks it.
 
 ## Status
 
-MVP, second pass. The full loop plays: seeded worlds, a living ecology of rival
-tongues that act on their own, geography-derived lexicons, spread and
+MVP, third pass. The full loop plays in **two interfaces** — a CLI and a web
+graphical interface over the same engine: seeded worlds, a living ecology of
+rival tongues that act on their own, geography-derived lexicons, spread and
 competition, fusion into creoles, borrowing by contact, world events, drift and
 dialects, overextension that births rivals, salience and three upgrade branches,
 win and loss, explainable causes, save/load, determinism, and a knob-free
-observatory mode. Balance is deliberate but tunable — the constants at the top
-of `src/core/sim.ts` are the dials.
+observatory (the CLI's `observe`, and the web share-over-time chart).
+
+Balance is deliberate but tunable — the constants at the top of `src/core/sim.ts`
+are the dials, and `src/tests/balance_probe.ts` reports no-play vs scripted-play
+outcomes across seeds. The second pass gave the player a small permanent footing
+so an un-upgraded first run is not instantly eroded, calmed early rival
+expansion, gated creoles until the ecology settles, and deduplicated the news log.
 
 See `design.md` for the vision and the mechanics behind it.

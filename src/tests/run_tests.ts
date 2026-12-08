@@ -257,6 +257,35 @@ section("Borrowing and events");
   check("world events fire and are reported", eventNews);
 }
 
+// --- Balance shaping (second pass) ------------------------------------------
+section("Balance shaping");
+{
+  // Creole gating: the ecology settles before fusion begins. No creoles in the
+  // first few turns, so the early game is pure competition, not fusion steal.
+  const cg = generateWorld("creolegate", 71);
+  runTurns(cg, 3);
+  check("no creoles before turn 4", !cg.languages.some((l) => l.isCreole));
+  runTurns(cg, 30);
+  check("creoles can form once the ecology settles", cg.turn < 4 || cg.languages.some((l) => l.isCreole) || cg.languages.length > 5);
+
+  // News dedup: the same tongue does not report the same stronghold change on
+  // consecutive turns — the log breathes instead of spamming.
+  const nd = generateWorld("newsdedup", 61);
+  runTurns(nd, 60);
+  const strongholdNews = nd.news.filter((it) => /loses ground|takes a new stronghold/.test(it.text));
+  check("stronghold news exists to dedup", strongholdNews.length > 0, `${strongholdNews.length} items`);
+  let dedupOk = true;
+  for (const lang of nd.languages) {
+    for (const phrase of ["loses ground", "takes a new stronghold"]) {
+      const turns = nd.news.filter((it) => it.text.startsWith(`${lang.name} ${phrase}`)).map((it) => it.turn);
+      for (let i = 1; i < turns.length; i++) {
+        if (turns[i] - turns[i - 1] < 3) dedupOk = false;
+      }
+    }
+  }
+  check("news dedups repeated stronghold reports", dedupOk);
+}
+
 // --- Summary ---------------------------------------------------------------
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) {

@@ -32,14 +32,20 @@ const ABSORB_FLOOR = 400; // a tongue below this many speakers is finished
 const MIN_TURN = 15; // no dominance win before the ecology has settled
 
 // --- Upgrade effects -------------------------------------------------------
+// The player's tongue stands at the crossroads: it carries a small permanent
+// footing (spread and grip) that rivals do not, so an un-upgraded first run is
+// not instantly eroded. Upgrades stack on top of this footing.
+const PLAYER_SPREAD_EDGE = 1.07;
+const PLAYER_GRIP_EDGE = 1.05;
+
 function spreadMod(up: Upgrades, isPlayer: boolean): number {
   if (!isPlayer) return 1;
-  return 1 + up.sound * 0.16 + up.meaning * 0.06;
+  return PLAYER_SPREAD_EDGE + up.sound * 0.16 + up.meaning * 0.06;
 }
 
 function gripMod(up: Upgrades, isPlayer: boolean): number {
   if (!isPlayer) return 1;
-  return 1 + up.form * 0.14;
+  return PLAYER_GRIP_EDGE + up.form * 0.14;
 }
 
 function driftMod(up: Upgrades, isPlayer: boolean): number {
@@ -62,7 +68,9 @@ function prestigeFactor(prestige: number): number {
 function rivalStrategy(lang: Language, state: GameState): { spread: number; grip: number } {
   if (lang.id === state.playerLanguage) return { spread: 1, grip: 1 };
   if (lang.overextension > 0.5) return { spread: 0.78, grip: 1.3 }; // consolidate
-  if (lang.strongholds.length < 3) return { spread: 1.32, grip: 1 }; // expand
+  // Expand only once the first generations have passed, and only gently — a
+  // thin tongue pushes, but it does not explode out of the gate.
+  if (lang.strongholds.length < 3 && state.turn > 2) return { spread: 1.16, grip: 1 };
   return { spread: 1, grip: 1 }; // compete — no inherent edge; the player's edge is upgrades
 }
 
@@ -308,6 +316,9 @@ function absorbLanguage(state: GameState, lang: Language, rng: Rng): void {
  * tongue swallowing another, but two making something neither was.
  */
 function tryFusion(state: GameState, loc: Location, rng: Rng): Language | null {
+  // The ecology settles first: no creoles until a few generations have passed,
+  // so the early game is pure competition, not fusion steal.
+  if (state.turn < 4) return null;
   if (loc.totalSpeakers <= 0) return null;
   const present: { lang: Language; n: number }[] = [];
   for (const lang of state.languages) {
@@ -535,9 +546,13 @@ function reportNews(state: GameState, before: ReturnType<typeof snapshot>): void
     const beforeSh = before.strongholds.get(lang.id) ?? 0;
     const afterSh = lang.strongholds.length;
     if (afterSh > beforeSh) {
-      state.news.push({ turn: state.turn, text: `${lang.name} takes a new stronghold — its isogloss advances.` });
+      if (!recentlyReported(state, lang.name, "takes a new stronghold")) {
+        state.news.push({ turn: state.turn, text: `${lang.name} takes a new stronghold — its isogloss advances.` });
+      }
     } else if (afterSh < beforeSh) {
-      state.news.push({ turn: state.turn, text: `${lang.name} loses ground; a stronghold falls to a rival.` });
+      if (!recentlyReported(state, lang.name, "loses ground")) {
+        state.news.push({ turn: state.turn, text: `${lang.name} loses ground; a stronghold falls to a rival.` });
+      }
     }
     // Overextension is reported once, as it crosses the threshold — not every turn.
     const beforeOver = before.overext.get(lang.id) ?? 0;
@@ -545,6 +560,16 @@ function reportNews(state: GameState, before: ReturnType<typeof snapshot>): void
       state.news.push({ turn: state.turn, text: `${lang.name} is overextended — ${lang.dialects.length} fringe places drift toward dialect.` });
     }
   }
+}
+
+/** True if this tongue already reported the same phrase within the last few turns. */
+function recentlyReported(state: GameState, langName: string, phrase: string, withinTurns = 2): boolean {
+  for (let i = state.news.length - 1; i >= 0; i--) {
+    const it = state.news[i];
+    if (it.turn < state.turn - withinTurns) break;
+    if (it.text.startsWith(`${langName} ${phrase}`)) return true;
+  }
+  return false;
 }
 
 // --- Player actions --------------------------------------------------------

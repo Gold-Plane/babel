@@ -11,7 +11,9 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/cli/main.js",
     "test": "tsc -p tsconfig.json && node dist/tests/run_tests.js",
-    "play": "node dist/cli/main.js"
+    "play": "node dist/cli/main.js",
+    "serve": "node dist/server/server.js",
+    "web": "tsc -p tsconfig.json && node dist/server/server.js"
   },
   "devDependencies": {
     "typescript": "^5.4.0",

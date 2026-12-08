@@ -83,6 +83,26 @@ simulates everything, so stripping the knobs gives you the sim almost free.
 
 Build the engine once; the framing is a choice of controls you can make late.
 
+## Two interfaces, one engine
+
+The engine does not know or care how it is played. Two thin skins sit over it,
+and neither contains game logic:
+
+- **The CLI** (`src/cli/`) — a REPL that renders the ledger as ANSI text. The map
+  is a coloured grid, the legend a list of tongues, detail cards printed on
+  demand. It is the command screen and the fastest way to drive the engine.
+- **The web interface** (`src/server/` + `web/`) — a zero-dependency HTTP server
+  serving a vanilla-JS front-end: a clickable map with the contact network, a
+  share-over-time chart, live controls with a watch mode, a legend, a news feed,
+  and detail cards with the why hooks. The server holds one world in memory and
+  a small JSON API mutates it; the share history the chart draws is recorded per
+  turn from the same ledger.
+
+Both read the same `GameState` and call the same `advanceTurn`, `applyUpgrade`,
+`setPlayerLanguage` and explain functions. Determinism holds in both: the same
+seed produces the same history whether you play it in a terminal or a browser.
+Adding a third interface later means writing another skin, not another engine.
+
 ## The observatory
 
 The same engine, no hands on the knobs. `observe [seed]` seeds a world and runs
@@ -93,14 +113,26 @@ support, and it is how you watch a seed's history unfold without steering it.
 The observatory and the campaign share every line of the engine; the only
 difference is whether the controls are exposed.
 
+The web interface gives the observatory its natural face: a **share-over-time
+chart** plots one line per tongue against the turn, so the whole ecology — rises,
+fractures, creoles (dashed), falls — is visible at a glance as it happens. The
+chart is driven by the same per-turn share ledger the engine already keeps; the
+browser is just a window onto it.
+
 ## Mechanics
 
 ### Turn resolution (one generation)
 
+0. **The player's footing.** The player's tongue stands at the crossroads and
+   carries a small permanent spread and grip edge that rivals do not, so an
+   un-upgraded first run is not instantly eroded. Upgrades stack on top of this
+   footing; it is a floor, not a ceiling.
 1. **Rival AI.** Each rival picks a stance from its state: overextended →
-   consolidate (grip strongholds, spread less); thin → expand (push hard);
-   otherwise compete. The player is steered by upgrades instead. This is the
-   light strategic layer that makes the ecology feel inhabited.
+   consolidate (grip strongholds, spread less); thin **and past the first
+   generations** → expand (push gently); otherwise compete. Expansion is gated
+   off for the first two turns and kept mild, so the early game is breathing
+   room rather than a rival avalanche. The player is steered by upgrades instead.
+   This is the light strategic layer that makes the ecology feel inhabited.
 2. **Pull.** Each place draws speakers from its neighbours, per tongue. Pull is
    **sublinear in speakers** (diminishing returns on dominance) but carries
    **momentum** — every stronghold a tongue holds lifts its pull, so a tongue
@@ -111,8 +143,10 @@ difference is whether the controls are exposed.
    onto them so drift can take root. Locations are capacity-capped by population.
 4. **Fuse.** Where two tongues both hold ground (each at a quarter or more of
    the place), they can fuse into a **creole** — a new tongue blending both
-   lexicons and biases, born from the speakers of both. Fusion is a path to
-   victory that is not absorption.
+   lexicons and biases, born from the speakers of both. Fusion is gated until
+   the ecology has settled (no creoles before turn 4), so the early game is pure
+   competition, not fusion steal. Fusion is a path to victory that is not
+   absorption.
 5. **Borrow.** A tongue that invests in Meaning lifts words from rivals it shares
    ground with. The lexicon grows by contact, scaled by the meaning tier.
 6. **Event.** Plague, migration or conquest — a seeded shock that silences,
@@ -170,17 +204,23 @@ civilisation simulator Babel's author already maintains, pointed at language.
   way the player does. A deeper rival economy is a later phase.
 - **Creole naming and polish.** Creoles are born with a blunt portmanteau name;
   a proper creole naming scheme and richer creole behaviour are deferred.
-- **Art and a graphical map.** The CLI map is the command screen for now; a
-  rendered map is a later phase.
+- **Art and polish.** The web interface renders a clean functional map and chart;
+  hand-drawn art, animation and richer cartography are a later phase.
 - **Larger worlds.** 24 places and five tongues is the tuning bed; bigger maps
   and more tongues are a constants change once balance holds.
 - **Prestige as a live lever.** Prestige feeds pull and salience, but the player
   cannot yet spend directly to raise or weaponise it.
+- **Multiworld / sessions.** The web server holds one world in memory; several
+  concurrent worlds or saved sessions per browser is a later phase.
 
 ## The dials
 
 Balance lives in the constants at the top of `src/core/sim.ts`: diffusion,
 outflow, capacity, the sublinear pull exponent and scale, momentum per
 stronghold, drift base and isolation power, the dialect and rival thresholds,
-the absorb floor, the minimum turn before a dominance win, and the stalemate
-breaker. They are the tuning bed; the MVP is deliberately playable, not final.
+the absorb floor, the minimum turn before a dominance win, the stalemate breaker,
+the player's permanent spread and grip footing, the rival expansion multiplier
+and its turn gate, and the creole fusion rate and turn gate. They are the tuning
+bed; `src/tests/balance_probe.ts` reports no-play vs scripted-play outcomes across
+a dozen seeds so a change can be felt before it is shipped. The MVP is
+deliberately playable, not final.

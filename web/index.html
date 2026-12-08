@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Babel — a deterministic language-spread strategy sim</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b0e14'/%3E%3Ctext x='16' y='22' font-size='18' text-anchor='middle' fill='%2322d3ee' font-family='monospace'%3E%E2%8A%95%3C/text%3E%3C/svg%3E" />
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="brand-mark">⌖</span> BABEL
+      <span class="tag">a deterministic language-spread strategy sim</span>
+    </div>
+    <div class="world-controls">
+      <input id="world-name" placeholder="world name" spellcheck="false" />
+      <input id="world-seed" placeholder="seed" type="number" />
+      <button id="btn-new" class="btn">New world</button>
+      <span class="sep"></span>
+      <button id="btn-save" class="btn btn-ghost">Save</button>
+      <select id="save-list" title="saved worlds"></select>
+      <button id="btn-load" class="btn btn-ghost">Load</button>
+      <button id="btn-delete" class="btn btn-ghost btn-danger" title="delete selected save">✕</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="left">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>The known world</h2>
+          <span class="hint" id="map-hint">click a place for its card</span>
+        </div>
+        <div id="map" class="map-wrap"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Share over time</h2>
+          <span class="hint">the ecology, turn by turn — hover a line to identify it</span>
+        </div>
+        <div id="chart" class="chart-wrap"></div>
+      </div>
+    </section>
+
+    <aside class="right">
+      <div class="panel" id="status"></div>
+      <div class="panel" id="controls"></div>
+      <div class="panel">
+        <div class="panel-head"><h2>Tongues</h2><span class="hint">click to inspect · ★ is yours</span></div>
+        <div id="legend"></div>
+      </div>
+      <div class="panel news-panel">
+        <div class="panel-head"><h2>News</h2></div>
+        <div id="news"></div>
+      </div>
+    </aside>
+  </main>
+
+  <div id="modal" class="modal hidden">
+    <div class="modal-card">
+      <button class="modal-close" id="modal-close" aria-label="close">×</button>
+      <div id="modal-body"></div>
+      <div id="modal-why" class="modal-why"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="globals.js"></script>
+  <script src="map.js"></script>
+  <script src="chart.js"></script>
+  <script src="panels.js"></script>
+  <script src="modal.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
