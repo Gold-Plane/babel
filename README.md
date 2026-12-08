@@ -32,11 +32,13 @@ no terminal required. Open **http://localhost:8090** and you get:
 - **A title screen** — Begin (with an optional seed), Observe (seed and watch the
   ecology resolve hands-off), Resume a world the server still holds, or Load a
   saved one. The ☰ Menu button returns here at any time.
-- **The map** — a rendered terrain landmass: biomes interpolated from each
-  place's geography (coast, mountain, forest, arctic, river, desert), an organic
-  coastline, settlements sitting on the land, trade routes between them, and
-  linguistic regions tinted by dominant tongue. Click any place for its card and
-  the causes behind it. The map flashes as each turn resolves.
+- **The map** — a pixel-art terrain landmass: biomes interpolated from each
+  place's geography (coast, mountain, forest, arctic, river, desert, crossroads,
+  isolated reach), drawn pixel by pixel with dithered palettes, an organic
+  coastline ringed by ocean, meandering rivers, mountain caps and forest texture,
+  settlements sitting on the land, trade routes between them, and linguistic
+  regions tinted by dominant tongue. Click any place for its card and the causes
+  behind it. The map flashes as each turn resolves.
 - **Share over time** — the observatory view: one line per tongue, coloured to
   match the map, plotting world speaker share against turn. Watch the ecology
   rise, fracture, fuse into creoles (dashed lines) and fall, turn by turn.

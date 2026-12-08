@@ -29,26 +29,27 @@ function geoFor(x: number, y: number, rng: Rng): GeoTag[] {
   const nx = x / (GRID_W - 1);
   const ny = y / (GRID_H - 1);
 
+  // Distinctive places are pushed first so they survive the two-tag cap: the
+  // isolated reach at a far corner, the crossroads at the centre.
+  const isIsolated = (x === 0 && y === GRID_H - 1) || (x === GRID_W - 1 && y === 0);
+  const isCrossroads = nx > 0.34 && nx < 0.66 && ny > 0.3 && ny < 0.7;
+  if (isIsolated) tags.push("isolated");
+  if (isCrossroads) tags.push("crossroads");
+
   // North edge -> arctic/coastal; south -> coastal/desert; west -> mountain; east -> forest/island.
-  if (ny < 0.34) tags.push(rng.chance(0.6) ? "arctic" : "coastal");
-  if (ny > 0.66) tags.push(rng.chance(0.55) ? "coastal" : "desert");
-  if (nx < 0.34) tags.push(rng.chance(0.6) ? "mountain" : "forest");
-  if (nx > 0.66) tags.push(rng.chance(0.5) ? "forest" : "island");
+  if (tags.length < 2 && ny < 0.34) tags.push(rng.chance(0.6) ? "arctic" : "coastal");
+  if (tags.length < 2 && ny > 0.66) tags.push(rng.chance(0.55) ? "coastal" : "desert");
+  if (tags.length < 2 && nx < 0.34) tags.push(rng.chance(0.6) ? "mountain" : "forest");
+  if (tags.length < 2 && nx > 0.66) tags.push(rng.chance(0.5) ? "forest" : "island");
 
   // A river band through the middle.
-  if (Math.abs(ny - 0.5) < 0.2 && rng.chance(0.5)) tags.push("river");
-
-  // The centre is the crossroads.
-  if (nx > 0.34 && nx < 0.66 && ny > 0.34 && ny < 0.66) tags.push("crossroads");
-
-  // One far corner is the isolated reach.
-  if ((x === 0 && y === GRID_H - 1) || (x === GRID_W - 1 && y === 0)) tags.push("isolated");
+  if (tags.length < 2 && Math.abs(ny - 0.5) < 0.2 && rng.chance(0.5)) tags.push("river");
 
   // Plain filler where nothing else landed.
   if (tags.length === 0) tags.push(rng.chance(0.5) ? "plain" : "forest");
 
   // Noise: sometimes add a second tag so regions feel mixed.
-  if (rng.chance(0.3)) {
+  if (tags.length < 2 && rng.chance(0.3)) {
     const extra = rng.pick(ALL_GEO);
     if (extra && !tags.includes(extra)) tags.push(extra);
   }

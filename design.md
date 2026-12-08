@@ -249,10 +249,11 @@ civilisation simulator Babel's author already maintains, pointed at language.
   way the player does. A deeper rival economy is a later phase.
 - **Creole naming and polish.** Creoles are born with a blunt portmanteau name;
   a proper creole naming scheme and richer creole behaviour are deferred.
-- **Deeper cartography.** The terrain map is procedural and biome-true, but it
-  is still cell-shaded: hand-drawn relief, rivers as curves, isogloss bands drawn
-  as lines rather than tinted regions, and animation beyond the turn flash are a
-  later phase.
+- **Deeper cartography.** The terrain map is now pixel art — a dithered,
+  biome-true landmass ringed by ocean, with rivers, mountain caps and forest
+  texture. Still procedural: hand-drawn relief, rivers as smooth curves rather
+  than pixel meanders, isogloss bands drawn as lines rather than tinted regions,
+  and animation beyond the turn flash are a later phase.
 - **Larger worlds.** 24 places and five tongues is the tuning bed; bigger maps
   and more tongues are a constants change once balance holds.
 - **Prestige as a live lever.** Prestige feeds pull and salience, but the player

@@ -44,8 +44,8 @@ const MIN_TURN = 15; // no dominance win before the ecology has settled
 // The player's tongue stands at the crossroads: it carries a small permanent
 // footing (spread and grip) that rivals do not, so an un-upgraded first run is
 // not instantly eroded. Upgrades stack on top of this footing.
-const PLAYER_SPREAD_EDGE = 1.07;
-const PLAYER_GRIP_EDGE = 1.05;
+const PLAYER_SPREAD_EDGE = 1.05;
+const PLAYER_GRIP_EDGE = 1.03;
 
 function spreadMod(up: Upgrades, isPlayer: boolean): number {
   if (!isPlayer) return 1;
