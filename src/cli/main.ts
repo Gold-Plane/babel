@@ -5,7 +5,7 @@ import { createInterface } from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
 import { generateWorld } from "../core/worldgen.js";
 import { advanceTurn, applyUpgrade, upgradeCost, setPlayerLanguage } from "../core/sim.js";
-import { whyAt, whyDrift, whyOverextension, whyLanguage } from "../core/explain.js";
+import { whyAt, whyDrift, whyOverextension, whyLanguage, whyContact } from "../core/explain.js";
 import { saveGame, loadGame, listSaves } from "../core/save.js";
 import { GameState, Upgrades } from "../core/types.js";
 import {
@@ -38,6 +38,7 @@ Babel — a deterministic language-spread strategy sim.
     why <tongue> <place>     why this tongue has this uptake here
     whydrift <tongue>        which places are pulling away
     whyover <tongue>         which fringes cost value
+    whycontact <tongue>      intelligibility and cognates with other tongues
 
   play
     pick <tongue>            take up a tongue as your own
@@ -230,6 +231,18 @@ function handle(line: string): boolean {
         return true;
       }
       for (const l of whyOverextension(s, lang.id).lines) console.log(l);
+      return true;
+    }
+
+    case "whycontact": {
+      const s = requireState();
+      if (!s) return true;
+      const lang = findLang(s, args[0]);
+      if (!lang) {
+        console.log("Usage: whycontact <tongue>");
+        return true;
+      }
+      for (const l of whyContact(s, lang.id).lines) console.log(l);
       return true;
     }
 

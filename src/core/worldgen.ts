@@ -4,7 +4,7 @@
 
 import { Rng, hashString } from "./rng.js";
 import { GeoTag, Location, ContactEdge, Language, EdgeType, GameState } from "./types.js";
-import { deriveLexicon, geoStrength, geoPopFactor } from "./geography.js";
+import { deriveLexicon, deriveGrammar, geoStrength, geoPopFactor } from "./geography.js";
 
 const GRID_W = 6;
 const GRID_H = 4;
@@ -162,6 +162,7 @@ function seedLanguage(
     isRival: true,
     isCreole: false,
     lexicon,
+    grammar: deriveGrammar(origin.geo, rng.fork(hashString(seed.name + ":grammar"))),
     prestige: 40 + Math.round(strength * 30) + rng.int(0, 15),
     speakers: 0,
     strongholds: [],

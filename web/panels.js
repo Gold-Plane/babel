@@ -1,5 +1,7 @@
 // Babel — the side panels: status, controls, legend, news.
 
+let prevTurn = -1;
+
 function renderStatus() {
   if (!state) {
     statusEl.innerHTML = `<div class="status-title">No world loaded</div><div class="status-sub">Seed a world above to begin. The engine is deterministic — same seed, same universe.</div>`;
@@ -39,6 +41,15 @@ function renderStatus() {
   }
   statusEl.innerHTML = html;
 
+  // Game feel: when the turn advances, the HUD numbers pulse.
+  if (state.turn !== prevTurn) {
+    prevTurn = state.turn;
+    statusEl.querySelectorAll(".stat .v").forEach((el) => {
+      el.classList.add("tick");
+      setTimeout(() => el.classList.remove("tick"), 600);
+    });
+  }
+
   function stat(k, v, cls) {
     return `<div class="stat"><span class="k">${k}</span><span class="v ${cls || ""}">${escapeXml(v)}</span></div>`;
   }
@@ -49,13 +60,14 @@ function renderControls() {
   const ended = !!state.outcome;
   let html = "";
 
-  // Time.
+  // Time. Step is the game's primary action — it gets the primary button and
+  // the Space keycap hint.
   html += `<div class="ctrl-row"><span class="ctrl-label">Time</span></div>`;
   html += `<div class="ctrl-row">`;
-  html += `<button class="btn" id="c-step" ${ended ? "disabled" : ""}>Step +1</button>`;
+  html += `<button class="btn btn-primary" id="c-step" ${ended ? "disabled" : ""}>Step +1<span class="key">Space</span></button>`;
   html += `<button class="btn" id="c-run10" ${ended ? "disabled" : ""}>Run 10</button>`;
   html += `<button class="btn" id="c-run50" ${ended ? "disabled" : ""}>Run 50</button>`;
-  html += `<button class="btn btn-primary" id="c-watch">${watching ? "⏸ pause" : "▶ watch"}</button>`;
+  html += `<button class="btn ${watching ? "watching" : ""}" id="c-watch">${watching ? "⏸ pause" : "▶ watch"}</button>`;
   html += `</div>`;
 
   // Upgrades.

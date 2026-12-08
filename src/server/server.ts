@@ -8,7 +8,7 @@ import { join, dirname, extname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { generateWorld } from "../core/worldgen.js";
 import { advanceTurn, applyUpgrade, upgradeCost, setPlayerLanguage } from "../core/sim.js";
-import { whyAt, whyDrift, whyOverextension, whyLanguage } from "../core/explain.js";
+import { whyAt, whyDrift, whyOverextension, whyLanguage, whyContact } from "../core/explain.js";
 import { saveGame, loadGame, listSaves, deleteSave } from "../core/save.js";
 import { GameState, Upgrades } from "../core/types.js";
 
@@ -241,6 +241,13 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
     const s = requireState(res);
     if (!s) return true;
     sendJson(res, 200, { ok: true, lines: whyLanguage(s, url.searchParams.get("lang") ?? "").lines });
+    return true;
+  }
+
+  if (route === "/api/whycontact" && method === "GET") {
+    const s = requireState(res);
+    if (!s) return true;
+    sendJson(res, 200, { ok: true, lines: whyContact(s, url.searchParams.get("lang") ?? "").lines });
     return true;
   }
 

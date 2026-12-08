@@ -38,11 +38,60 @@ export interface ContactEdge {
   strength: number;
 }
 
+// --- Deep language: semantic fields, etymology, grammar ---------------------
+/** The lexical fields a tongue's vocabulary is organised into. Geography opens fields. */
+export type SemanticField =
+  | "maritime" | "cold" | "stone" | "green" | "sun"
+  | "isle" | "road" | "water" | "hold" | "field";
+
+export const SEMANTIC_FIELDS: SemanticField[] = [
+  "maritime", "cold", "stone", "green", "sun",
+  "isle", "road", "water", "hold", "field",
+];
+
+/** A single word in a lexicon, with its field and its etymology. */
+export interface WordEntry {
+  word: string;
+  field: SemanticField;
+  /** "native" if it arose in this tongue, else the language id it was borrowed from */
+  origin: string;
+  /** the turn it was borrowed on; 0 if native */
+  turn: number;
+}
+
 export interface Lexicon {
   /** geography tags this language is adapted to; drives local fit */
   bias: GeoTag[];
-  /** the flavour words this language carries — derived from geography, never pasted */
+  /** flat projection of entries, kept in sync — the words this tongue carries */
   words: string[];
+  /** the rich lexicon: every word with its field and etymology */
+  entries: WordEntry[];
+  /** field strength 0..1 — how deeply this tongue lives in each lexical field */
+  fields: Record<SemanticField, number>;
+}
+
+/** Rebuild the flat word projection from the rich entries. Call after any entry change. */
+export function rebuildWords(lex: Lexicon): void {
+  lex.words = lex.entries.map((e) => e.word);
+}
+
+// Grammar: the structural skeleton of a tongue. Two tongues can share a lexicon
+// and still be structurally alien; this is what makes rivals feel like other
+// minds, not other word-lists.
+export type WordOrder = "SOV" | "SVO" | "VSO" | "SVO/SOV" | "V/SOV";
+export type Inflection = "isolating" | "agglutinative" | "fusional";
+export type GenderSystem = "none" | "natural" | "masc-fem" | "animacy";
+export type NumberSystem = "none" | "sg-pl" | "sg-dual-pl";
+export type CaseSystem = "none" | "accusative" | "ergative" | "rich";
+
+export interface Grammar {
+  order: WordOrder;
+  inflection: Inflection;
+  gender: GenderSystem;
+  number: NumberSystem;
+  case: CaseSystem;
+  /** 0..1 — how much a word grows tails: affixes, compounding, reduplication */
+  agglutination: number;
 }
 
 export interface Language {
@@ -56,6 +105,8 @@ export interface Language {
   /** born of two tongues fusing at a place of contact — a creole */
   isCreole: boolean;
   lexicon: Lexicon;
+  /** the structural skeleton — word order, inflection, gender, number, case */
+  grammar: Grammar;
   prestige: number;
   /** total speakers across all locations (derived each turn) */
   speakers: number;

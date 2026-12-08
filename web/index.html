@@ -8,6 +8,28 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b0e14'/%3E%3Ctext x='16' y='22' font-size='18' text-anchor='middle' fill='%2322d3ee' font-family='monospace'%3E%E2%8A%95%3C/text%3E%3C/svg%3E" />
 </head>
 <body>
+  <div id="title" class="title-screen">
+    <div class="title-bg"></div>
+    <div class="title-content">
+      <div class="title-logo">⌖</div>
+      <h1 class="title-name">BABEL</h1>
+      <p class="title-tag">a deterministic language-spread strategy sim</p>
+      <p class="title-sub">Seed a tongue into a world of rivals. Race the ecology — spread, compete,
+        drift, fuse — and watch the isoglosses move across a living map.</p>
+      <div class="title-actions">
+        <input id="title-seed" placeholder="seed (optional)" type="number" />
+        <button id="title-begin" class="btn btn-primary btn-lg">Begin</button>
+        <button id="title-observe" class="btn btn-lg">Observe</button>
+        <button id="title-resume" class="btn btn-lg hidden">Resume</button>
+      </div>
+      <div class="title-load">
+        <select id="title-save"></select>
+        <button id="title-load" class="btn btn-ghost">Load a saved world</button>
+      </div>
+      <p class="title-foot">Same seed, same universe, same history.</p>
+    </div>
+  </div>
+
   <header>
     <div class="brand">
       <span class="brand-mark">⌖</span> BABEL
@@ -22,6 +44,8 @@
       <select id="save-list" title="saved worlds"></select>
       <button id="btn-load" class="btn btn-ghost">Load</button>
       <button id="btn-delete" class="btn btn-ghost btn-danger" title="delete selected save">✕</button>
+      <span class="sep"></span>
+      <button id="btn-menu" class="btn btn-ghost" title="back to the title screen">☰ Menu</button>
     </div>
   </header>
 
@@ -68,6 +92,7 @@
   <div id="toast" class="toast hidden"></div>
 
   <script src="globals.js"></script>
+  <script src="terrain.js"></script>
   <script src="map.js"></script>
   <script src="chart.js"></script>
   <script src="panels.js"></script>

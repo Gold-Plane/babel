@@ -53,8 +53,44 @@ function toggleWatch() {
   }, 550);
 }
 
+// --- Title screen: the entry point. Begin seeds a world, Observe seeds one and
+// starts watching, Resume drops back into a world the server still holds, Load
+// restores a save. The menu button returns here at any time. ------------------
+function showTitle() {
+  $("title").classList.remove("hidden");
+  if (state) $("title-resume").classList.remove("hidden");
+  loadSaves();
+}
+function hideTitle() {
+  $("title").classList.add("hidden");
+}
+
+function seedWorld(seed, thenWatch) {
+  const s = seed === undefined || isNaN(seed) ? Math.floor(Math.random() * 1e9) : seed;
+  $("world-seed").value = String(s);
+  act("/api/new", { name: "untitled", seed: s }).then(() => {
+    hideTitle();
+    if (thenWatch && !watching) toggleWatch();
+  });
+}
+
+function titleSeed() {
+  const raw = $("title-seed").value.trim();
+  return raw === "" ? undefined : parseInt(raw, 10);
+}
+
 // --- Event wiring -----------------------------------------------------------
 function wire() {
+  $("title-begin").addEventListener("click", () => seedWorld(titleSeed(), false));
+  $("title-observe").addEventListener("click", () => seedWorld(titleSeed(), true));
+  $("title-resume").addEventListener("click", () => hideTitle());
+  $("title-load").addEventListener("click", () => {
+    const name = $("title-save").value;
+    if (!name) { toast("No save selected.", true); return; }
+    act("/api/load", { name }).then(() => { hideTitle(); toast("Loaded " + name); });
+  });
+  $("btn-menu").addEventListener("click", () => showTitle());
+
   $("btn-new").addEventListener("click", () => {
     const name = $("world-name").value.trim() || "untitled";
     const seedRaw = $("world-seed").value.trim();
@@ -96,12 +132,10 @@ function wire() {
 async function init() {
   wire();
   await refresh();
-  // If the server has no world yet, seed one so there is always something to see.
-  if (!state) {
-    const seed = Math.floor(Math.random() * 1e9);
-    $("world-seed").value = String(seed);
-    await act("/api/new", { name: "untitled", seed });
-  }
+  // The title screen is the entry point. If the server still holds a world,
+  // offer to resume it; otherwise Begin seeds a fresh one.
+  if (state) $("title-resume").classList.remove("hidden");
+  showTitle();
 }
 
 init();

@@ -50,6 +50,37 @@ with more speakers and more spread capacity.
 The payoff is legibility: read a tongue's words and you can tell where it came
 from, before you inspect it. That is the "inspect and see why" pleasure, earned.
 
+## Deep language: lexicon, grammar, intelligibility
+
+The third pass made tongues more than word lists. Two structures sit behind
+every lexicon, both seeded by geography and both inspectable:
+
+- **The lexicon is rich.** Every word carries a **semantic field** (sea, stone,
+  market, kin, sky…) and an **etymology** — native, borrowed from a named tongue
+  at a named turn. Fields have strengths: a tongue lives deeply in the fields its
+  geography gave it. Borrowing deepens the field a word came from, so contact
+  leaves a trace you can read off the ledger, not just a longer list.
+- **Grammar is structural.** Every tongue has a grammar profile — word order,
+  inflection type, gender, number and case systems, agglutination — derived from
+  the same geography as the lexicon (isolated and harsh terrain seeds heavier
+  inflection and case; contact seeds lighter structure). Rivals feel genuinely
+  alien because their skeleton differs, not just their vocabulary. Isolated
+  fringes drift **structurally** as well as lexically: a dialect can end up
+  speaking a different grammar from its core.
+- **Mutual intelligibility gates the ecology.** Uptake is measured as
+  ½ cognate overlap + ½ (1 − grammar distance). A tongue takes root more easily
+  where it is intelligible with the local dominant tongue, and is resisted where
+  it is alien. Two intelligible tongues fuse into a creole more readily; two
+  alien ones struggle. Creoles blend both parents' lexicons, fields **and**
+  grammars, leaning pidgin-simple. Branching rivals inherit and drift their
+  parent's grammar.
+
+The result is that spread is not only a numbers game — it is a *fit* game. A
+tongue built for the crossroads spreads along trade routes into kin; one built
+for the ice resists the mountain's grammar even when its speakers arrive.
+`whycontact` reports the intelligibility and cognate count against every other
+tongue, so the fit is as explainable as the uptake.
+
 ## Dialects and overextension: the strategy core
 
 This is the mechanic that makes it a *strategy* game rather than a diffusion
@@ -92,11 +123,15 @@ and neither contains game logic:
   is a coloured grid, the legend a list of tongues, detail cards printed on
   demand. It is the command screen and the fastest way to drive the engine.
 - **The web interface** (`src/server/` + `web/`) — a zero-dependency HTTP server
-  serving a vanilla-JS front-end: a clickable map with the contact network, a
-  share-over-time chart, live controls with a watch mode, a legend, a news feed,
-  and detail cards with the why hooks. The server holds one world in memory and
-  a small JSON API mutates it; the share history the chart draws is recorded per
-  turn from the same ledger.
+  serving a vanilla-JS front-end: a **title screen** (Begin / Observe / Resume /
+  Load), a **rendered terrain map** — biomes interpolated from geography, an
+  organic coastline, settlements on the land, trade routes between them,
+  linguistic regions tinted by dominant tongue — a share-over-time chart, live
+  controls with a watch mode, a legend, a news feed, and detail cards with the
+  why hooks including grammar, lexical fields and borrowing traces. The map
+  flashes and the HUD pulses as each turn resolves. The server holds one world
+  in memory and a small JSON API mutates it; the share history the chart draws
+  is recorded per turn from the same ledger.
 
 Both read the same `GameState` and call the same `advanceTurn`, `applyUpgrade`,
 `setPlayerLanguage` and explain functions. Determinism holds in both: the same
@@ -138,22 +173,32 @@ browser is just a window onto it.
    **momentum** — every stronghold a tongue holds lifts its pull, so a tongue
    already ahead tends to stay ahead. The arms race, made explicit.
 3. **Diffuse, compete, drain.** Incoming pull lands even where a tongue is not
-   yet present — that is how it takes root in a new place. Outflow scales with
-   connectivity: well-connected places lose speakers fast, isolated ones hold
-   onto them so drift can take root. Locations are capacity-capped by population.
+   yet present — that is how it takes root in a new place. Uptake is gated by
+   **mutual intelligibility**: spread lands more readily where the tongue is
+   intelligible with the place's dominant tongue, and is resisted where it is
+   alien. Outflow scales with connectivity: well-connected places lose speakers
+   fast, isolated ones hold onto them so drift can take root. Locations are
+   capacity-capped by population.
 4. **Fuse.** Where two tongues both hold ground (each at a quarter or more of
    the place), they can fuse into a **creole** — a new tongue blending both
-   lexicons and biases, born from the speakers of both. Fusion is gated until
-   the ecology has settled (no creoles before turn 4), so the early game is pure
-   competition, not fusion steal. Fusion is a path to victory that is not
-   absorption.
+   lexicons, fields, biases **and grammars**, born from the speakers of both.
+   The more intelligible the two tongues are to one another, the more readily
+   they fuse. Fusion is gated until the ecology has settled (no creoles before
+   turn 4), so the early game is pure competition, not fusion steal. Fusion is a
+   path to victory that is not absorption.
 5. **Borrow.** A tongue that invests in Meaning lifts words from rivals it shares
-   ground with. The lexicon grows by contact, scaled by the meaning tier.
+   ground with, more readily the more intelligible they are. Each borrowed word
+   keeps its field and records its etymology — the source tongue and the turn —
+   and deepens the field it came from. The lexicon grows by contact, and the
+   contact is inspectable.
 6. **Event.** Plague, migration or conquest — a seeded shock that silences,
    carries or seizes speakers at a place. Events run on their own random stream
    so the fusion burn cannot starve them.
 7. **Drift.** Isolated, weakly-connected speech diverges from its core. Drift is
    steeply concentrated in isolation, so it gathers at fringes, not everywhere.
+   Fringes also drift **structurally**: word order, inflection and case can
+   shift away from the core's grammar, so a distant dialect can end up speaking
+   a genuinely different skeleton.
 8. **Dialect → rival.** A fringe past the dialect threshold is marked; past the
    rival threshold, with enough isolation, it breaks away as an independent
    tongue that spreads on its own.
@@ -204,8 +249,10 @@ civilisation simulator Babel's author already maintains, pointed at language.
   way the player does. A deeper rival economy is a later phase.
 - **Creole naming and polish.** Creoles are born with a blunt portmanteau name;
   a proper creole naming scheme and richer creole behaviour are deferred.
-- **Art and polish.** The web interface renders a clean functional map and chart;
-  hand-drawn art, animation and richer cartography are a later phase.
+- **Deeper cartography.** The terrain map is procedural and biome-true, but it
+  is still cell-shaded: hand-drawn relief, rivers as curves, isogloss bands drawn
+  as lines rather than tinted regions, and animation beyond the turn flash are a
+  later phase.
 - **Larger worlds.** 24 places and five tongues is the tuning bed; bigger maps
   and more tongues are a constants change once balance holds.
 - **Prestige as a live lever.** Prestige feeds pull and salience, but the player
@@ -220,7 +267,8 @@ outflow, capacity, the sublinear pull exponent and scale, momentum per
 stronghold, drift base and isolation power, the dialect and rival thresholds,
 the absorb floor, the minimum turn before a dominance win, the stalemate breaker,
 the player's permanent spread and grip footing, the rival expansion multiplier
-and its turn gate, and the creole fusion rate and turn gate. They are the tuning
-bed; `src/tests/balance_probe.ts` reports no-play vs scripted-play outcomes across
+and its turn gate, the creole fusion rate and turn gate, and the
+mutual-intelligibility uptake and fusion ranges. They are the tuning bed;
+`src/tests/balance_probe.ts` reports no-play vs scripted-play outcomes across
 a dozen seeds so a change can be felt before it is shipped. The MVP is
 deliberately playable, not final.

@@ -2,6 +2,7 @@
 
 import { GameState } from "./types.js";
 import { geoFit } from "./geography.js";
+import { mutualIntelligibility } from "./sim.js";
 
 export interface WhyResult {
   lines: string[];
@@ -108,12 +109,54 @@ export function whyLanguage(state: GameState, langId: string): WhyResult {
   const lang = state.languages.find((l) => l.id === langId);
   if (!lang) return { lines: ["No such tongue."] };
   const lines: string[] = [];
-  lines.push(`${lang.name}${lang.isDialect ? " (dialect)" : ""}${lang.parent ? ` — branched from ${state.languages.find((l) => l.id === lang.parent)?.name}` : ""}`);
+  lines.push(`${lang.name}${lang.isDialect ? " (dialect)" : ""}${lang.isCreole ? " (creole)" : ""}${lang.parent ? ` — branched from ${state.languages.find((l) => l.id === lang.parent)?.name}` : ""}`);
   lines.push(`  Origin: ${state.locations.find((l) => l.id === lang.origin)?.name}`);
   lines.push(`  Speakers: ${Math.round(lang.speakers)} (${Math.round((lang.speakers / (state.worldSpeakers || 1)) * 100)}% of the world)`);
   lines.push(`  Strongholds: ${lang.strongholds.length}  Fringes: ${lang.dialects.length}  Overextension: ${(lang.overextension * 100).toFixed(0)}%`);
   lines.push(`  Prestige: ${lang.prestige}  Drift mean: ${(lang.driftMean * 100).toFixed(0)}%`);
+  // Grammar — the structural skeleton.
+  const g = lang.grammar;
+  lines.push(
+    `  Grammar: ${g.order} order, ${g.inflection}, ${g.gender === "none" ? "no gender" : g.gender + " gender"}, ` +
+      `${g.number === "none" ? "no number" : g.number}, ${g.case === "none" ? "no case" : g.case + " case"}, agglutination ${(g.agglutination * 100).toFixed(0)}%.`,
+  );
+  // Lexical fields — where this tongue lives deeply.
+  const strongFields = Object.entries(lang.lexicon.fields)
+    .filter(([, v]) => v > 0)
+    .sort((a, b) => b[1] - a[1])
+    .map(([f, v]) => `${f} ${(v * 100).toFixed(0)}%`);
+  lines.push(`  Lexical fields: ${strongFields.join(", ") || "none"}.`);
   lines.push(`  Bias: ${lang.lexicon.bias.join(", ")}`);
+  // Borrowing traces — words lifted from other tongues, with source and turn.
+  const borrowed = lang.lexicon.entries.filter((e) => e.origin !== "native");
+  if (borrowed.length) {
+    const traces = borrowed
+      .slice(0, 6)
+      .map((e) => `"${e.word}" from ${state.languages.find((l) => l.id === e.origin)?.name ?? e.origin} (t${e.turn})`);
+    lines.push(`  Borrowed: ${traces.join(", ")}${borrowed.length > 6 ? ` +${borrowed.length - 6} more` : ""}.`);
+  }
   lines.push(`  Words: ${lang.lexicon.words.slice(0, 8).join(", ")}…`);
+  return { lines };
+}
+
+/** Why is this tongue intelligible (or alien) to the others? Cognates and structure. */
+export function whyContact(state: GameState, langId: string): WhyResult {
+  const lang = state.languages.find((l) => l.id === langId);
+  if (!lang) return { lines: ["No such tongue."] };
+  const lines: string[] = [];
+  lines.push(`${lang.name} in contact — mutual intelligibility with other tongues:`);
+  const wa = new Set(lang.lexicon.words);
+  const others = state.languages.filter((l) => l.id !== lang.id && l.alive);
+  const withMI = others
+    .map((o) => ({ o, mi: mutualIntelligibility(lang, o) }))
+    .sort((a, b) => b.mi - a.mi);
+  if (withMI.length === 0) {
+    lines.push("  No other tongue lives — it stands alone.");
+    return { lines };
+  }
+  for (const { o, mi } of withMI.slice(0, 6)) {
+    const shared = o.lexicon.words.filter((w) => wa.has(w)).length;
+    lines.push(`  ${o.name}: intelligibility ${(mi * 100).toFixed(0)}%, ${shared} cognate words.`);
+  }
   return { lines };
 }

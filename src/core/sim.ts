@@ -9,12 +9,21 @@ import {
   GameState,
   Language,
   Location,
+  Lexicon,
+  Grammar,
+  WordEntry,
+  SemanticField,
+  WordOrder,
+  Inflection,
+  GenderSystem,
+  CaseSystem,
   DOMINANCE_FRACTION,
   WIN_DOMINANCE,
   LOSE_FRACTION,
   ABSORB_THRESHOLD,
   MAX_TIER,
   Upgrades,
+  rebuildWords,
 } from "./types.js";
 
 // --- Tunables -------------------------------------------------------------
@@ -56,6 +65,83 @@ function driftMod(up: Upgrades, isPlayer: boolean): number {
 
 function prestigeFactor(prestige: number): number {
   return 0.6 + prestige / 120;
+}
+
+// --- Deep language: lexicon copying, grammar distance, mutual intelligibility ---
+function copyLexicon(lex: Lexicon): Lexicon {
+  return {
+    bias: [...lex.bias],
+    words: [...lex.words],
+    entries: lex.entries.map((e) => ({ ...e })),
+    fields: { ...lex.fields },
+  };
+}
+
+/** Normalised structural distance between two grammars, 0..1. */
+function grammarDistance(a: Grammar, b: Grammar): number {
+  let d = 0;
+  if (a.order !== b.order) d += 0.25;
+  if (a.inflection !== b.inflection) d += 0.2;
+  if (a.gender !== b.gender) d += 0.15;
+  if (a.number !== b.number) d += 0.15;
+  if (a.case !== b.case) d += 0.15;
+  d += Math.abs(a.agglutination - b.agglutination) * 0.1;
+  return Math.min(1, d);
+}
+
+/**
+ * Mutual intelligibility between two tongues, 0..1. Blends cognate overlap
+ * (shared words) with structural closeness (grammar distance). High MI means
+ * the tongues are easy to speak beside: uptake, borrowing and fusion flow more
+ * easily. Low MI means they are alien to one another.
+ */
+export function mutualIntelligibility(a: Language, b: Language): number {
+  const wa = new Set(a.lexicon.words);
+  const wb = new Set(b.lexicon.words);
+  let shared = 0;
+  for (const w of wa) if (wb.has(w)) shared++;
+  const cognate = wa.size && wb.size ? shared / Math.min(wa.size, wb.size) : 0;
+  const gd = grammarDistance(a.grammar, b.grammar);
+  return Math.min(1, 0.5 * cognate + 0.5 * (1 - gd));
+}
+
+/** Blend two grammars into a creole: a seeded compromise, leaning pidgin-simple. */
+function blendGrammar(a: Grammar, b: Grammar, rng: Rng): Grammar {
+  const pickBoth = <T>(x: T, y: T): T => (rng.chance(0.5) ? x : y);
+  const inflection: Inflection = rng.chance(0.4) ? "isolating" : pickBoth(a.inflection, b.inflection);
+  const gender: GenderSystem = rng.chance(0.3) ? "none" : pickBoth(a.gender, b.gender);
+  const number = rng.chance(0.3) ? "none" : pickBoth(a.number, b.number);
+  const caseS: CaseSystem = rng.chance(0.3) ? "none" : pickBoth(a.case, b.case);
+  return {
+    order: pickBoth(a.order, b.order),
+    inflection,
+    gender,
+    number,
+    case: caseS,
+    agglutination: Math.min(1, Math.max(0, (a.agglutination + b.agglutination) / 2 - 0.1)),
+  };
+}
+
+/** Shift one grammar axis by a small seeded step — how speech structurally drifts. */
+function driftGrammar(g: Grammar, rng: Rng): Grammar {
+  const next = { ...g };
+  const which = rng.int(0, 4);
+  if (which === 0) {
+    const orders: WordOrder[] = ["SOV", "SVO", "VSO", "SVO/SOV", "V/SOV"];
+    next.order = rng.pick(orders)!;
+  } else if (which === 1) {
+    const inflections: Inflection[] = ["isolating", "agglutinative", "fusional"];
+    next.inflection = rng.pick(inflections)!;
+  } else if (which === 2) {
+    const genders: GenderSystem[] = ["none", "natural", "masc-fem", "animacy"];
+    next.gender = rng.pick(genders)!;
+  } else if (which === 3) {
+    const cases: CaseSystem[] = ["none", "accusative", "ergative", "rich"];
+    next.case = rng.pick(cases)!;
+  } else {
+    next.agglutination = Math.min(1, Math.max(0, g.agglutination + rng.range(-0.2, 0.2)));
+  }
+  return next;
 }
 
 /**
@@ -145,17 +231,31 @@ export function advanceTurn(state: GameState): void {
     const p = pull.get(loc.id)!;
     const capacity = loc.population * CAPACITY_FACTOR;
     const conn = avgStrength.get(loc.id) ?? 0.5;
-    let incomingTotal = 0;
-    for (const lang of state.languages) incomingTotal += p[lang.id] ?? 0;
+
+    // The tongue dominant here now. Mutual intelligibility with it governs how
+    // easily another tongue takes root: an intelligible tongue is adopted, an
+    // alien one struggles.
+    let domId: string | null = null;
+    let domN = 0;
+    for (const lang of state.languages) {
+      const n = loc.speakers[lang.id] ?? 0;
+      if (n > domN) { domN = n; domId = lang.id; }
+    }
+    const domLang = domId ? langById.get(domId) : null;
 
     // Diffuse in, drain out. Incoming lands even where the tongue is not yet
-    // present — that is how a tongue takes root in a new place. Outflow scales
-    // with connectivity: well-connected places lose speakers fast, isolated
-    // ones hold onto them so drift can take root.
+    // present — that is how it takes root in a new place. Outflow scales with
+    // connectivity: well-connected places lose speakers fast, isolated ones hold
+    // onto them so drift can take root.
     for (const lang of state.languages) {
       const cur = loc.speakers[lang.id] ?? 0;
-      const inc = (p[lang.id] ?? 0) * DIFFUSION_RATE;
+      let inc = (p[lang.id] ?? 0) * DIFFUSION_RATE;
       if (cur <= 0 && inc <= 0) continue;
+      // Mutual-intelligibility uptake: spread lands more readily where the tongue
+      // is intelligible with the dominant one, and is resisted where it is alien.
+      if (domLang && domLang.id !== lang.id) {
+        inc *= 0.85 + 0.3 * mutualIntelligibility(lang, domLang);
+      }
       const share = loc.totalSpeakers > 0 ? cur / loc.totalSpeakers : 0;
       const gm = gripMod(up, playerIs(lang.id)) * rivalMod.get(lang.id)!.grip;
       const out = cur * OUTFLOW_RATE * (1.4 - share) / gm * (0.4 + conn);
@@ -177,7 +277,6 @@ export function advanceTurn(state: GameState): void {
     for (const lang of state.languages) {
       if ((loc.speakers[lang.id] ?? 0) < 1) delete loc.speakers[lang.id];
     }
-    void incomingTotal;
   }
 
   // 3. Fusion: where two tongues meet and both hold ground, they can fuse into
@@ -257,6 +356,11 @@ export function advanceTurn(state: GameState): void {
 
 function spawnRival(parent: Language, loc: Location, rng: Rng): Language {
   const id = `lang_${hashString(parent.name + loc.id + state_turn_salt(rng)) % 100000}`;
+  // A branching tongue inherits its parent's lexicon and grammar, adapts its bias
+  // to the new place, and its speech structurally drifts a little.
+  const lexicon = copyLexicon(parent.lexicon);
+  for (const g of loc.geo) if (!lexicon.bias.includes(g)) lexicon.bias.push(g);
+  const grammar = rng.chance(0.5) ? driftGrammar(parent.grammar, rng) : { ...parent.grammar };
   return {
     id,
     name: `${parent.name}-${loc.name.slice(0, 3)}`,
@@ -265,7 +369,8 @@ function spawnRival(parent: Language, loc: Location, rng: Rng): Language {
     isDialect: false,
     isRival: true,
     isCreole: false,
-    lexicon: { bias: [...parent.lexicon.bias, ...loc.geo.filter((g) => !parent.lexicon.bias.includes(g))], words: [...parent.lexicon.words] },
+    lexicon,
+    grammar,
     prestige: Math.max(20, parent.prestige - 15),
     speakers: loc.speakers[parent.id] ?? 0,
     strongholds: [],
@@ -330,7 +435,9 @@ function tryFusion(state: GameState, loc: Location, rng: Rng): Language | null {
   present.sort((x, y) => y.n - x.n);
   const a = present[0].lang;
   const b = present[1].lang;
-  if (!rng.chance(0.05)) return null;
+  // Two tongues fuse more readily the more intelligible they are to one another.
+  const mi = mutualIntelligibility(a, b);
+  if (!rng.chance(0.05 * (0.7 + 0.6 * mi))) return null;
   const creole = spawnCreole(a, b, loc, rng);
   state.news.push({
     turn: state.turn,
@@ -341,8 +448,21 @@ function tryFusion(state: GameState, loc: Location, rng: Rng): Language | null {
 
 function spawnCreole(a: Language, b: Language, loc: Location, rng: Rng): Language {
   const id = `lang_${hashString(a.name + b.name + loc.id + state_turn_salt(rng)) % 100000}`;
+  // The creole's lexicon is the union of both parents' words, deduplicated by
+  // word; its fields are the stronger of each parent's; its grammar is a seeded
+  // compromise leaning pidgin-simple.
   const bias = [...new Set([...a.lexicon.bias, ...b.lexicon.bias])];
-  const words = [...new Set([...a.lexicon.words, ...b.lexicon.words])].slice(0, 14);
+  const entries: WordEntry[] = [];
+  const seen = new Set<string>();
+  for (const e of [...a.lexicon.entries, ...b.lexicon.entries]) {
+    if (!seen.has(e.word)) { seen.add(e.word); entries.push({ ...e }); }
+  }
+  const capped = entries.slice(0, 16);
+  const words = capped.map((e) => e.word);
+  const fields = { ...a.lexicon.fields };
+  for (const f of Object.keys(fields) as SemanticField[]) {
+    fields[f] = Math.max(fields[f], b.lexicon.fields[f]);
+  }
   const prestige = Math.round((a.prestige + b.prestige) / 2);
   const name = `${a.name.slice(0, 3)}${b.name.slice(0, 3)}`;
   const lang: Language = {
@@ -353,7 +473,8 @@ function spawnCreole(a: Language, b: Language, loc: Location, rng: Rng): Languag
     isDialect: false,
     isRival: true,
     isCreole: true,
-    lexicon: { bias, words },
+    lexicon: { bias, words, entries: capped, fields },
+    grammar: blendGrammar(a.grammar, b.grammar, rng),
     prestige,
     speakers: 0,
     strongholds: [],
@@ -395,14 +516,20 @@ function borrowWords(state: GameState, rng: Rng): void {
       if (lang.id === player.id || !lang.alive) continue;
       const rivalN = loc.speakers[lang.id] ?? 0;
       if (rivalN <= 0) continue;
-      if (!rng.chance(0.15 * tier)) continue;
-      const candidates = lang.lexicon.words.filter((w) => !player.lexicon.words.includes(w));
+      // Mutual intelligibility makes borrowing flow more easily.
+      const mi = mutualIntelligibility(player, lang);
+      if (!rng.chance(0.15 * tier * (0.5 + mi))) continue;
+      // Borrow a word the player does not yet have, with its field and etymology.
+      const candidates = lang.lexicon.entries.filter((e) => !player.lexicon.entries.some((pe) => pe.word === e.word));
       if (candidates.length === 0) continue;
-      const word = rng.pick(candidates);
-      if (word) {
-        player.lexicon.words.push(word);
+      const entry = rng.pick(candidates);
+      if (entry) {
+        player.lexicon.entries.push({ word: entry.word, field: entry.field, origin: lang.id, turn: state.turn });
+        rebuildWords(player.lexicon);
+        // The borrowed word deepens the field it came from.
+        player.lexicon.fields[entry.field] = Math.min(1, player.lexicon.fields[entry.field] + 0.05);
         borrowed++;
-        state.news.push({ turn: state.turn, text: `${player.name} borrows "${word}" from ${lang.name}.` });
+        state.news.push({ turn: state.turn, text: `${player.name} borrows "${entry.word}" from ${lang.name}.` });
       }
     }
   }

@@ -89,8 +89,11 @@ async function loadSaves() {
   try {
     const data = await api("/api/saves");
     saves = data.saves || [];
-    saveListEl.innerHTML = saves.length
+    const opts = saves.length
       ? saves.map((s) => `<option value="${escapeXml(s)}">${escapeXml(s)}</option>`).join("")
       : `<option value="">(no saves)</option>`;
+    saveListEl.innerHTML = opts;
+    const titleSave = $("title-save");
+    if (titleSave) titleSave.innerHTML = opts;
   } catch { /* ignore */ }
 }

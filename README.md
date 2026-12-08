@@ -19,7 +19,7 @@ Requires Node.js 18+.
 ```bash
 npm install
 npm run build
-npm test          # 45-check headless suite: determinism, spread, drift, outcome
+npm test          # 54-check headless suite: determinism, spread, drift, grammar, outcome
 npm start         # play the CLI
 npm run web       # or play in the browser — builds, then serves http://localhost:8090
 ```
@@ -29,17 +29,25 @@ npm run web       # or play in the browser — builds, then serves http://localh
 `npm run web` builds and serves a full graphical interface over the same engine —
 no terminal required. Open **http://localhost:8090** and you get:
 
-- **The map** — a 6×4 grid of places tinted by dominant tongue, with the contact
-  network drawn beneath. Click any place for its card and the causes behind it.
+- **A title screen** — Begin (with an optional seed), Observe (seed and watch the
+  ecology resolve hands-off), Resume a world the server still holds, or Load a
+  saved one. The ☰ Menu button returns here at any time.
+- **The map** — a rendered terrain landmass: biomes interpolated from each
+  place's geography (coast, mountain, forest, arctic, river, desert), an organic
+  coastline, settlements sitting on the land, trade routes between them, and
+  linguistic regions tinted by dominant tongue. Click any place for its card and
+  the causes behind it. The map flashes as each turn resolves.
 - **Share over time** — the observatory view: one line per tongue, coloured to
   match the map, plotting world speaker share against turn. Watch the ecology
   rise, fracture, fuse into creoles (dashed lines) and fall, turn by turn.
-- **Controls** — Step, Run, and a **▶ watch** mode that steps turn by turn so the
-  ecology moves live. Three upgrade branches with tier pips and costs.
+- **Controls** — Step (the primary action, Space-bound), Run, and a **▶ watch**
+  mode that steps turn by turn so the ecology moves live. Three upgrade branches
+  with tier pips and costs. The HUD numbers pulse as the turn advances.
 - **Legend** — every tongue with its share, strongholds and a *pick* button.
 - **News** — the running log, colour-coded by fusion, event, upgrade, absorption.
-- **Detail cards** — click a place or a tongue for its ledger and the *why*
-  hooks (why here, why drift, why overextension, why this tongue).
+- **Detail cards** — click a place or a tongue for its ledger: grammar profile,
+  lexical fields, borrowing traces with source and turn — and the *why* hooks
+  (why here, why drift, why overextension, why this tongue, why contact).
 
 The web interface is a skin over the engine, exactly like the CLI: the server
 holds one world in memory and a small JSON API mutates it. Same seed, same
@@ -58,6 +66,7 @@ run 20                # let time flow up to 20 turns, reporting news
 why Markmál Isvik32   # why does this tongue hold this place?
 whydrift Markmál      # which places are pulling away?
 whyover Markmál       # which fringes cost value?
+whycontact Markmál    # intelligibility and cognates with every other tongue
 upgrade sound         # spend salience to deepen a branch
 save myworld          # keep it
 ```
@@ -76,7 +85,16 @@ Any name takes a partial match — `why Mark Isvik` finds Markmál at Isvik.
 - **Geography is fate.** A tongue's lexicon and strength are derived from where
   it was born — the north gets ice and sea words, the crossroads gets borrowings,
   the isolated reach keeps archaic speech. Read a tongue's words and you can tell
-  where it came from.
+  where it came from. Its **grammar** is seeded the same way: word order,
+  inflection, gender, number and case systems that make rivals feel genuinely
+  alien, and that drift structurally on isolated fringes.
+- **Words carry etymology.** Every word in a lexicon has a semantic field and an
+  origin. Borrowed words remember who lent them and when — the lexicon is an
+  inspectable trace of contact, not a flat list.
+- **Intelligibility gates uptake.** A tongue takes root more easily where it is
+  mutually intelligible with the local dominant tongue — measured as cognate
+  overlap plus grammatical kinship. Alien speech is resisted; near kin spread.
+  Two intelligible tongues fuse into a creole more readily than alien ones.
 - **Spread has a cost.** Reach grows your strongholds, but fringes drift. Push
   too wide and **overextension** cuts your salience and births dialects — and,
   given enough isolation and drift, dialects become independent rivals. Your
@@ -117,6 +135,7 @@ look
   why <tongue> <place>     why this tongue has this uptake here
   whydrift <tongue>        which places are pulling away
   whyover <tongue>         which fringes cost value
+  whycontact <tongue>      intelligibility and cognates with other tongues
 
 play
   pick <tongue>            take up a tongue as your own
@@ -134,13 +153,15 @@ The engine is the project; the CLI and the web interface are thin skins over it.
 
 ```
 src/core/
-  types.ts       — the ledger: locations, edges, languages, upgrades, state
+  types.ts       — the ledger: locations, edges, languages, upgrades, state;
+                   rich lexicons (words + entries + semantic fields) and grammar
   rng.ts         — seeded LCG; deterministic sub-streams per purpose
-  geography.ts   — geography seeds lexicon, strength, drift resistance, fit
+  geography.ts   — geography seeds lexicon, fields, grammar, strength, fit
   worldgen.ts    — map, contact network, geography-derived starting tongues
   sim.ts         — the turn: spread, compete, fuse, borrow, event, drift,
-                   dialect, overextend, rival AI, win/lose
-  explain.ts     — why-at, why-drift, why-overextension, why-language
+                   dialect, overextend, rival AI, win/lose; mutual
+                   intelligibility gates uptake and fusion
+  explain.ts     — why-at, why-drift, why-overextension, why-language, why-contact
   save.ts        — versioned JSON under saves/
 src/cli/
   views.ts       — map, legend, status, news, detail cards (ANSI colour)
@@ -149,16 +170,17 @@ src/server/
   server.ts      — zero-dependency HTTP server: static web/ + JSON API over
                    one in-memory world, plus the share-over-time history
 web/
-  index.html     — the page
+  index.html     — the page, including the title screen
   globals.js     — shared state, helpers, API client
-  map.js         — the 6x4 map with the contact network
+  terrain.js     — the rendered terrain landmass (cached per world)
+  map.js         — settlements, trade routes, linguistic regions over terrain
   chart.js       — the share-over-time chart
   panels.js      — status, controls, legend, news
   modal.js       — place/tongue detail cards and the why hooks
-  app.js         — orchestration, watch mode, event wiring
+  app.js         — orchestration, title screen, watch mode, event wiring
   style.css      — dark, terminal-rooted theme
 src/tests/
-  run_tests.ts   — 45-check headless suite
+  run_tests.ts   — 54-check headless suite
   balance_probe.ts — tuning tool: no-play vs scripted-play across seeds
 ```
 
@@ -170,16 +192,25 @@ seed are byte-identical. The test suite checks it.
 
 MVP, third pass. The full loop plays in **two interfaces** — a CLI and a web
 graphical interface over the same engine: seeded worlds, a living ecology of
-rival tongues that act on their own, geography-derived lexicons, spread and
-competition, fusion into creoles, borrowing by contact, world events, drift and
-dialects, overextension that births rivals, salience and three upgrade branches,
-win and loss, explainable causes, save/load, determinism, and a knob-free
-observatory (the CLI's `observe`, and the web share-over-time chart).
+rival tongues that act on their own, geography-derived lexicons **and grammar**,
+mutual intelligibility gating uptake and fusion, borrowing that leaves
+inspectable etymological traces, spread and competition, fusion into creoles,
+world events, drift and dialects, overextension that births rivals, salience and
+three upgrade branches, win and loss, explainable causes, save/load,
+determinism, and a knob-free observatory (the CLI's `observe`, and the web
+share-over-time chart).
+
+The third pass deepened the languages — rich lexicons with semantic fields and
+etymologies, per-tongue grammar profiles that drift structurally on fringes —
+and gave the web interface a rendered terrain map and a designed game shell:
+title screen, animated turn resolution, a HUD that pulses as the turn advances.
 
 Balance is deliberate but tunable — the constants at the top of `src/core/sim.ts`
 are the dials, and `src/tests/balance_probe.ts` reports no-play vs scripted-play
 outcomes across seeds. The second pass gave the player a small permanent footing
 so an un-upgraded first run is not instantly eroded, calmed early rival
-expansion, gated creoles until the ecology settles, and deduplicated the news log.
+expansion, gated creoles until the ecology settles, and deduplicated the news
+log; the third pass softened mutual-intelligibility uptake so the depth cost
+only a few points of scripted share.
 
 See `design.md` for the vision and the mechanics behind it.

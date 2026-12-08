@@ -64,6 +64,14 @@ function openLang(langId) {
 
   let html = `<h3 style="color:${langColor(lang.id)}">${escapeXml(lang.name)}${lang.isCreole ? ` <span class="creole-tag">creole</span>` : ""}${lang.isDialect ? ` <span class="creole-tag">dialect</span>` : ""}</h3>`;
   html += `<div class="sub">${lang.alive ? "alive" : "finished"}${origin ? ` · born at ${escapeXml(origin.name)}` : ""}${parent ? ` · branched from ${escapeXml(parent.name)}` : ""}</div>`;
+  const g = lang.grammar;
+  const grammarStr = `${g.order} · ${g.inflection} · ${g.gender === "none" ? "no gender" : g.gender} · ${g.number === "none" ? "no number" : g.number} · ${g.case === "none" ? "no case" : g.case} · agg ${(g.agglutination * 100).toFixed(0)}%`;
+  const fields = Object.entries(lang.lexicon.fields)
+    .filter(([, v]) => v > 0)
+    .sort((a, b) => b[1] - a[1])
+    .map(([f, v]) => `${f} ${Math.round(v * 100)}%`);
+  const borrowed = lang.lexicon.entries.filter((e) => e.origin !== "native");
+
   html += `<div class="kv">`;
   html += kv("Speakers", `${fmt(lang.speakers)} (${pct(share)} of the world)`);
   html += kv("Strongholds", String(lang.strongholds.length));
@@ -71,12 +79,21 @@ function openLang(langId) {
   html += kv("Overextension", pct(lang.overextension));
   html += kv("Prestige", String(lang.prestige));
   html += kv("Drift mean", pct(lang.driftMean));
+  html += kv("Grammar", grammarStr);
+  html += kv("Lexical fields", fields.join(", ") || "none");
   html += kv("Bias", lang.lexicon.bias.join(", "));
+  if (borrowed.length) {
+    const traces = borrowed
+      .slice(0, 5)
+      .map((e) => `"${e.word}" ← ${state.languages.find((l) => l.id === e.origin)?.name ?? e.origin} (t${e.turn})`);
+    html += kv("Borrowed", traces.join(", ") + (borrowed.length > 5 ? ` +${borrowed.length - 5}` : ""));
+  }
   html += kv("Words", lang.lexicon.words.slice(0, 12).join(", "));
   html += `</div>`;
 
   html += `<div class="why-actions">`;
   html += `<button class="btn" id="why-lang">why this tongue</button>`;
+  html += `<button class="btn btn-ghost" id="why-contact">why contact</button>`;
   html += `<button class="btn btn-ghost" id="why-drift">why drift</button>`;
   html += `<button class="btn btn-ghost" id="why-over">why overextension</button>`;
   if (lang.alive && lang.id !== state.playerLanguage) html += `<button class="btn btn-ghost" id="why-pick">pick as yours</button>`;
@@ -84,6 +101,7 @@ function openLang(langId) {
 
   modalBody.innerHTML = html;
   $("why-lang").addEventListener("click", () => showWhy("/api/whylang?lang=" + encodeURIComponent(lang.id)));
+  $("why-contact").addEventListener("click", () => showWhy("/api/whycontact?lang=" + encodeURIComponent(lang.id)));
   $("why-drift").addEventListener("click", () => showWhy("/api/whydrift?lang=" + encodeURIComponent(lang.id)));
   $("why-over").addEventListener("click", () => showWhy("/api/whyover?lang=" + encodeURIComponent(lang.id)));
   const pickBtn = $("why-pick");

@@ -2,8 +2,8 @@
 // Run: npm test  (compiles then runs dist/tests/run_tests.js)
 
 import { generateWorld, recomputeAggregates } from "../core/worldgen.js";
-import { advanceTurn, applyUpgrade, upgradeCost, setPlayerLanguage } from "../core/sim.js";
-import { whyAt, whyDrift, whyOverextension } from "../core/explain.js";
+import { advanceTurn, applyUpgrade, upgradeCost, setPlayerLanguage, mutualIntelligibility } from "../core/sim.js";
+import { whyAt, whyDrift, whyOverextension, whyContact } from "../core/explain.js";
 import { saveGame, loadGame, deleteSave } from "../core/save.js";
 import { GameState } from "../core/types.js";
 
@@ -284,6 +284,42 @@ section("Balance shaping");
     }
   }
   check("news dedups repeated stronghold reports", dedupOk);
+}
+
+// --- Deep language: fields, grammar, cognates, borrowing traces --------------
+section("Deep language");
+{
+  const s = generateWorld("deep", 97);
+  // Every tongue has a grammar profile and lexical fields.
+  check("every tongue has grammar", s.languages.every((l) => l.grammar && !!l.grammar.order && !!l.grammar.inflection));
+  check("every tongue has lexical fields", s.languages.every((l) => Object.values(l.lexicon.fields).some((v) => v > 0)));
+  check("grammar differs across tongues", new Set(s.languages.map((l) => JSON.stringify(l.grammar))).size > 1);
+
+  // Mutual intelligibility is bounded 0..1.
+  const mi = mutualIntelligibility(s.languages[0], s.languages[2]);
+  check("mutual intelligibility in 0..1", mi >= 0 && mi <= 1, String(mi));
+
+  // Borrowing leaves etymological traces: origin + turn on borrowed words.
+  s.salience = 2000;
+  applyUpgrade(s, "meaning");
+  applyUpgrade(s, "meaning");
+  applyUpgrade(s, "meaning");
+  runTurns(s, 60);
+  const player = s.languages.find((l) => l.id === s.playerLanguage)!;
+  const borrowed = player.lexicon.entries.filter((e) => e.origin !== "native");
+  check("borrowing leaves etymological traces", borrowed.every((e) => e.turn > 0 && e.origin !== "native"), `${borrowed.length} borrowed`);
+  check("borrowed words carry a field", borrowed.every((e) => !!e.field));
+
+  // Creoles blend grammar and lexicon from both parents.
+  const creole = s.languages.find((l) => l.isCreole);
+  if (creole) {
+    check("creole has a grammar", !!creole.grammar && !!creole.grammar.order);
+    check("creole lexicon has entries + fields", creole.lexicon.entries.length > 0 && Object.values(creole.lexicon.fields).some((v) => v > 0));
+  }
+
+  // whyContact returns lines.
+  const contact = whyContact(s, s.playerLanguage);
+  check("whyContact returns lines", contact.lines.length > 0);
 }
 
 // --- Summary ---------------------------------------------------------------
