@@ -257,11 +257,17 @@ civilisation simulator Babel's author already maintains, pointed at language.
 
 - **Creole naming and polish.** Creoles are born with a blunt portmanteau name;
   a proper creole naming scheme and richer creole behaviour are deferred.
-- **Deeper cartography.** The terrain map is now pixel art — a dithered,
-  biome-true landmass ringed by ocean, with rivers, mountain caps and forest
-  texture. Still procedural: hand-drawn relief, rivers as smooth curves rather
-  than pixel meanders, isogloss bands drawn as lines rather than tinted regions,
-  and animation beyond the turn flash are a later phase.
+- **Cartography motion.** The terrain is now a full cartographic render —
+  hillshade relief from an elevation field, smooth splined rivers with
+  estuaries, noise-carved lakes, a fractal coastline with foam and offshore
+  islands, elevation-banded mountains with contour lines, groved forests,
+  directional dunes, pressure ridges and melt ponds, ocean currents, and worn
+  roads baked along the static contact network. Isoglosses are traced as
+  oriented boundary dashes over faint region tints, and routes are curved and
+  styled per contact type (trade, migration, marriage, conquest, religion).
+  Still pending: animation beyond the turn flash — drifting cloud, moving
+  water, isoglosses that breathe as they shift — and hand-drawn rather than
+  purely procedural relief.
 - **Larger worlds.** 24 places and five tongues is the tuning bed; bigger maps
   and more tongues are a constants change once balance holds.
 - **Prestige as a live lever.** Prestige feeds pull and salience, but the player

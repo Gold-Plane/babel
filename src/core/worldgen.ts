@@ -82,7 +82,7 @@ function makeLocation(x: number, y: number, rng: Rng): Location {
 }
 
 /** 8-neighbour contact network; diagonals carry weaker. */
-function makeEdges(locations: Location[], rng: Rng): ContactEdge[] {
+function makeEdges(locations: Location[], rng: Rng, seed: number): ContactEdge[] {
   const byPos = new Map<string, Location>();
   for (const l of locations) byPos.set(`${l.x}_${l.y}`, l);
   const edges: ContactEdge[] = [];
@@ -106,7 +106,15 @@ function makeEdges(locations: Location[], rng: Rng): ContactEdge[] {
       if (l.geo.includes("coastal") && nb.geo.includes("coastal")) base += 0.15;
       if (l.geo.includes("isolated") || nb.geo.includes("isolated")) base -= 0.2;
       const strength = Math.max(0.1, Math.min(1, base + rng.range(-0.08, 0.08)));
-      const type: EdgeType = rng.chance(0.5) ? "trade" : rng.chance(0.5) ? "migration" : "marriage";
+      // The type is cosmetic — the sim reads only strength — so a hash of the
+      // endpoints decides it, enriching the network with conquest and religion
+      // routes. The old code drew one or two rng chances per edge to pick the
+      // type; keep that draw count exactly so the world, and its balance, are
+      // untouched.
+      const drawA = rng.chance(0.5);
+      if (!drawA) rng.chance(0.5);
+      const roll = hashString(`${l.id}|${nb.id}|${seed}`) % 100;
+      const type: EdgeType = roll < 42 ? "trade" : roll < 71 ? "migration" : roll < 88 ? "marriage" : roll < 94 ? "conquest" : "religion";
       add(l, nb, type, strength);
     }
   }
@@ -199,7 +207,7 @@ export function generateWorld(name: string, seed: number): GameState {
     }
   }
 
-  const edges = makeEdges(locations, rng);
+  const edges = makeEdges(locations, rng, seed);
   const languages = LANGUAGE_SEEDS.map((s) => seedLanguage(s, locations, rng.fork(hashString(s.name))));
 
   // Recompute per-location totals and per-language aggregates.

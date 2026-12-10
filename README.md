@@ -196,7 +196,7 @@ seed are byte-identical. The test suite checks it.
 
 ## Status
 
-MVP, fifth pass. The full loop plays in **two interfaces** — a CLI and a web
+MVP, sixth pass. The full loop plays in **two interfaces** — a CLI and a web
 graphical interface over the same engine: seeded worlds, a living ecology of
 rival tongues that act on their own, geography-derived lexicons **and grammar**,
 mutual intelligibility gating uptake and fusion, borrowing that leaves
@@ -220,6 +220,18 @@ at a chosen frontier, leans on stronger neighbours, borrows their words, and
 shows its agenda in the news, the detail cards and the legend. The player's
 crossroads footing was strengthened to match, and rival investment is paced by
 generations so the arms race compounds without running away.
+
+The sixth pass redrew the map. The terrain went from flat dithered biomes to a
+full cartographic render — hillshade relief from an elevation field, smooth
+splined rivers with estuaries, noise-carved inland lakes, a fractal coastline
+with foam and offshore islands, elevation-banded mountains with contour lines,
+groved forests, directional dunes, pressure ridges, melt ponds, ocean currents,
+and worn roads baked along the contact network. It also fixed a long-standing
+bug: the pixel hash returned only half its range, so every texture threshold
+had been silently dead — tree dots, snow caps, dunes and ice cracks never drew
+at all. The dynamic layer now traces isoglosses as oriented boundary dashes
+over faint region tints, curves and styles each route by contact type, and
+marks settlements with stronghold crowns and fringe rings.
 
 Balance is deliberate but tunable — the constants at the top of `src/core/sim.ts`
 are the dials, and `src/tests/balance_probe.ts` reports no-play vs scripted-play
