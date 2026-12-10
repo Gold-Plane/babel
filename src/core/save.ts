@@ -5,7 +5,23 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { GameState } from "./types.js";
 
-const SAVE_VERSION = 1;
+const SAVE_VERSION = 2;
+
+/**
+ * Migrate a state loaded from an older save: fill in fields added after the
+ * save was written. v1 states predate rival agency (salience pool, invested
+ * tiers, stance); v2 states carry them natively.
+ */
+function migrate(state: GameState): GameState {
+  for (const lang of state.languages) {
+    if (typeof lang.salience !== "number") lang.salience = 0;
+    if (!lang.invested) lang.invested = { sound: 0, form: 0, meaning: 0 };
+    if (!lang.stance) lang.stance = "compete";
+    if (typeof lang.stanceSince !== "number") lang.stanceSince = 0;
+    if (typeof lang.prevStrongholds !== "number") lang.prevStrongholds = lang.strongholds.length;
+  }
+  return state;
+}
 
 function savesDir(): string {
   // resolves to <repo>/saves regardless of cwd
@@ -29,8 +45,8 @@ export function loadGame(name: string): GameState | null {
   try {
     const raw = readFileSync(path, "utf8");
     const payload = JSON.parse(raw);
-    if (payload.version !== SAVE_VERSION) return null;
-    return payload.state as GameState;
+    if (payload.version !== SAVE_VERSION && payload.version !== 1) return null;
+    return migrate(payload.state as GameState);
   } catch {
     return null;
   }

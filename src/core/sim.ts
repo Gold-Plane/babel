@@ -17,6 +17,8 @@ import {
   Inflection,
   GenderSystem,
   CaseSystem,
+  RivalStance,
+  UpgradeBranch,
   DOMINANCE_FRACTION,
   WIN_DOMINANCE,
   LOSE_FRACTION,
@@ -44,21 +46,30 @@ const MIN_TURN = 15; // no dominance win before the ecology has settled
 // The player's tongue stands at the crossroads: it carries a small permanent
 // footing (spread and grip) that rivals do not, so an un-upgraded first run is
 // not instantly eroded. Upgrades stack on top of this footing.
-const PLAYER_SPREAD_EDGE = 1.05;
-const PLAYER_GRIP_EDGE = 1.03;
+const PLAYER_SPREAD_EDGE = 1.1;
+const PLAYER_GRIP_EDGE = 1.07;
+
+/**
+ * The upgrades actually in force for a tongue: the player's bought tiers, or a
+ * rival's own investments. Both feed the same modifiers — rivals invest like
+ * the player does, they just do it on their own economy.
+ */
+function upgradesOf(lang: Language, state: GameState): Upgrades {
+  return lang.id === state.playerLanguage ? state.upgrades : lang.invested;
+}
 
 function spreadMod(up: Upgrades, isPlayer: boolean): number {
-  if (!isPlayer) return 1;
-  return PLAYER_SPREAD_EDGE + up.sound * 0.16 + up.meaning * 0.06;
+  if (isPlayer) return PLAYER_SPREAD_EDGE + up.sound * 0.16 + up.meaning * 0.06;
+  // Rival craft is coarser than the player's: same shape, smaller steps.
+  return 1 + up.sound * 0.12 + up.meaning * 0.04;
 }
 
 function gripMod(up: Upgrades, isPlayer: boolean): number {
-  if (!isPlayer) return 1;
-  return PLAYER_GRIP_EDGE + up.form * 0.14;
+  if (isPlayer) return PLAYER_GRIP_EDGE + up.form * 0.14;
+  return 1 + up.form * 0.1;
 }
 
-function driftMod(up: Upgrades, isPlayer: boolean): number {
-  if (!isPlayer) return 1;
+function driftMod(up: Upgrades): number {
   // Sound stabilises speech; Form coheses it; Meaning loosens it (borrowing).
   return Math.max(0.3, 1 - up.sound * 0.1 - up.form * 0.08 + up.meaning * 0.05);
 }
@@ -144,20 +155,124 @@ function driftGrammar(g: Grammar, rng: Rng): Grammar {
   return next;
 }
 
+// --- Rival AI ---------------------------------------------------------------
+// Rivals act on their own economy and their own read of the board. Each turn a
+// rival earns salience like the player does, commits to a stance for a few
+// turns, spends on its own tiers, and pushes at a chosen frontier. Commitment
+// is what makes them read as opponents rather than weather: a rival digs in,
+// and you can see it coming.
+
+const RIVAL_COMMIT_TURNS = 4; // a stance holds this long unless a hard trigger fires
+const RIVAL_EARN_FRACTION = 0.6; // rivals earn a fraction of the player's salience rate
+const RIVAL_INVEST_FROM = 5; // no rival invests before the ecology has settled
+const STANCE_SPREAD: Record<RivalStance, number> = { expand: 1.06, consolidate: 0.9, compete: 1, borrow: 0.95 };
+const STANCE_GRIP: Record<RivalStance, number> = { expand: 1, consolidate: 1.15, compete: 1, borrow: 1.05 };
+const FOCUS_EXPAND = 1.1; // pull bonus into frontier places while expanding
+const FOCUS_CONSOLIDATE = 1.12; // pull bonus held at home while consolidating
+const STANCE_BRANCH: Record<RivalStance, UpgradeBranch> = {
+  expand: "sound",
+  consolidate: "form",
+  borrow: "meaning",
+  compete: "sound",
+};
+
 /**
- * Rival AI. Rivals do not spend salience, but they act: a tongue that is
- * overextended consolidates (grips its strongholds, spreads less); a tongue
- * that is thin expands (pushes hard); otherwise it competes. This is the light
- * strategic layer that makes the ecology feel inhabited rather than merely
- * diffused. The player is steered by upgrades instead.
+ * Choose a rival's stance from the raw facts: geometry says what is true, and
+ * a hard trigger (lost ground, deep overextension) overrides everything else.
  */
-function rivalStrategy(lang: Language, state: GameState): { spread: number; grip: number } {
-  if (lang.id === state.playerLanguage) return { spread: 1, grip: 1 };
-  if (lang.overextension > 0.5) return { spread: 0.78, grip: 1.3 }; // consolidate
-  // Expand only once the first generations have passed, and only gently — a
-  // thin tongue pushes, but it does not explode out of the gate.
-  if (lang.strongholds.length < 3 && state.turn > 2) return { spread: 1.16, grip: 1 };
-  return { spread: 1, grip: 1 }; // compete — no inherent edge; the player's edge is upgrades
+export function chooseStance(lang: Language, state: GameState): RivalStance {
+  const lostGround = lang.prevStrongholds > lang.strongholds.length;
+  if (lostGround || lang.overextension > 0.45) return "consolidate";
+  // The young push: a thin tongue expands before it leans on anyone.
+  if (lang.strongholds.length < 3) return "expand";
+  if (state.turn > 5 && lang.speakers / (state.worldSpeakers || 1) < 0.08) return "expand";
+  // The established lean on a stronger, intelligible neighbour: borrow rather than fight.
+  for (const other of state.languages) {
+    if (other.id === lang.id || !other.alive) continue;
+    if (other.speakers < lang.speakers * 1.5) continue;
+    if (mutualIntelligibility(lang, other) < 0.5) continue;
+    const shared = state.locations.some(
+      (l) => (l.speakers[lang.id] ?? 0) > 0 && (l.speakers[other.id] ?? 0) > 0,
+    );
+    if (shared) return "borrow";
+  }
+  return "compete";
+}
+
+/**
+ * The stance a rival actually plays this turn: its committed stance if the
+ * commitment clock has not run out, else the freshly chosen one. A rival that
+ * just changed stance is recorded by the caller (stance + stanceSince).
+ */
+export function rivalStance(lang: Language, state: GameState): RivalStance {
+  const wanted = chooseStance(lang, state);
+  if (lang.stance === wanted) return wanted;
+  // A hard trigger (lost ground, deep overextension) overrides the clock; a
+  // soft stance change waits out the commitment.
+  const hard = lang.prevStrongholds > lang.strongholds.length || lang.overextension > 0.6;
+  const committed = !hard && state.turn - lang.stanceSince < RIVAL_COMMIT_TURNS;
+  return committed ? lang.stance : wanted;
+}
+
+/**
+ * Where a rival is pushing this turn: a per-location pull bonus. Expanding
+ * rivals lean on the frontier — places adjacent to their strongholds that they
+ * do not yet hold; consolidating rivals reinforce what they hold.
+ */
+export function computeFocus(lang: Language, state: GameState, stance: RivalStance): Map<string, number> {
+  const focus = new Map<string, number>();
+  if (stance === "expand") {
+    const held = new Set(lang.strongholds);
+    for (const e of state.edges) {
+      if (held.has(e.from) && !held.has(e.to)) focus.set(e.to, FOCUS_EXPAND);
+      if (held.has(e.to) && !held.has(e.from)) focus.set(e.from, FOCUS_EXPAND);
+    }
+  } else if (stance === "consolidate") {
+    for (const id of lang.strongholds) focus.set(id, FOCUS_CONSOLIDATE);
+  }
+  return focus;
+}
+
+/**
+ * How deep a rival's craft may run at a given turn. Investment is paced by
+ * generations, not by wealth alone: a rich tongue cannot buy its whole profile
+ * in the first generations, so the dominant-get-richer loop has a brake.
+ */
+function maxRivalTier(turn: number): number {
+  return Math.min(MAX_TIER, 1 + Math.floor((turn - RIVAL_INVEST_FROM) / 8));
+}
+
+/**
+ * A rival spends its banked salience on the branch its stance calls for.
+ * Competing rivals deepen whichever branch is cheapest for them — balanced
+ * investment, no specialty. Tiers cap at MAX_TIER like the player's, and at
+ * the turn-paced ceiling on top of it.
+ */
+function spendRivalSalience(lang: Language, state: GameState): void {
+  const ceiling = maxRivalTier(state.turn);
+  let branch = STANCE_BRANCH[lang.stance];
+  if (lang.stance === "compete" || lang.invested[branch] >= ceiling) branch = cheapestBranch(lang);
+  while (lang.invested[branch] < ceiling) {
+    const cost = upgradeCost(branch, lang.invested[branch]);
+    if (lang.salience < cost) break;
+    lang.salience -= cost;
+    lang.invested[branch] += 1;
+    if (!recentlyReported(state, lang.name, "deepens its speech")) {
+      state.news.push({
+        turn: state.turn,
+        text: `${lang.name} deepens its speech — ${branch} to tier ${lang.invested[branch]}.`,
+      });
+    }
+    // After buying the stance branch, a rival turns to its cheapest branch, so
+    // a long commitment compounds into a coherent profile rather than one spike.
+    branch = cheapestBranch(lang);
+  }
+}
+
+function cheapestBranch(lang: Language): UpgradeBranch {
+  return (Object.keys(lang.invested) as UpgradeBranch[]).reduce((a, b) =>
+    lang.invested[a] <= lang.invested[b] ? a : b,
+  );
 }
 
 // --- Turn ------------------------------------------------------------------
@@ -169,7 +284,6 @@ export function advanceTurn(state: GameState): void {
   // Events get their own stream. Sharing the main rng meant the fusion burn
   // could leave it landing in a dead band where chance() never fired.
   const eventRng = new Rng((state.seed ^ Math.imul(state.turn + 1, 2246822519) ^ 0x9e3779b9) >>> 0);
-  const up = state.upgrades;
   const playerIs = (langId: string) => langId === state.playerLanguage;
 
   const locById = new Map(state.locations.map((l) => [l.id, l]));
@@ -178,9 +292,23 @@ export function advanceTurn(state: GameState): void {
   // Snapshot for news comparison.
   const before = snapshot(state);
 
-  // Rival AI modifiers, computed once per turn (their state is fixed during it).
+  // Rival AI: stance, modifiers and focus computed once per turn (their state
+  // is fixed during it). A stance change is recorded so commitment is visible.
   const rivalMod = new Map<string, { spread: number; grip: number }>();
-  for (const lang of state.languages) rivalMod.set(lang.id, rivalStrategy(lang, state));
+  const rivalFocus = new Map<string, Map<string, number>>();
+  for (const lang of state.languages) {
+    if (lang.id === state.playerLanguage || !lang.alive) {
+      rivalMod.set(lang.id, { spread: 1, grip: 1 });
+      continue;
+    }
+    const stance = rivalStance(lang, state);
+    if (stance !== lang.stance) {
+      lang.stance = stance;
+      lang.stanceSince = state.turn;
+    }
+    rivalMod.set(lang.id, { spread: STANCE_SPREAD[stance], grip: STANCE_GRIP[stance] });
+    rivalFocus.set(lang.id, computeFocus(lang, state, stance));
+  }
 
   // 1. Pull: each location draws speakers from neighbours, per language.
   const pull = new Map<string, Record<string, number>>();
@@ -190,7 +318,8 @@ export function advanceTurn(state: GameState): void {
     const a = locById.get(e.from)!;
     const b = locById.get(e.to)!;
     for (const lang of state.languages) {
-      const sm = spreadMod(up, playerIs(lang.id)) * prestigeFactor(lang.prestige) * rivalMod.get(lang.id)!.spread;
+      const sm = spreadMod(upgradesOf(lang, state), playerIs(lang.id)) * prestigeFactor(lang.prestige) * rivalMod.get(lang.id)!.spread;
+      const focus = rivalFocus.get(lang.id);
       // a -> b. Sublinear in speakers so a dominant tongue does not snowball,
       // but momentum: every stronghold it holds lifts its pull, so a tongue that
       // is already ahead tends to stay ahead — the arms race.
@@ -198,7 +327,7 @@ export function advanceTurn(state: GameState): void {
       if (na > 0) {
         const fit = geoFit(lang.lexicon.bias, b.geo);
         const momentum = 1 + lang.strongholds.length * 0.022;
-        const push = Math.pow(na, PULL_EXP) * e.strength * sm * fit * PULL_SCALE * momentum;
+        const push = Math.pow(na, PULL_EXP) * e.strength * sm * fit * PULL_SCALE * momentum * (focus?.get(b.id) ?? 1);
         pull.get(b.id)![lang.id] = (pull.get(b.id)![lang.id] ?? 0) + push;
       }
       // b -> a
@@ -206,7 +335,7 @@ export function advanceTurn(state: GameState): void {
       if (nb > 0) {
         const fit = geoFit(lang.lexicon.bias, a.geo);
         const momentum = 1 + lang.strongholds.length * 0.022;
-        const push = Math.pow(nb, PULL_EXP) * e.strength * sm * fit * PULL_SCALE * momentum;
+        const push = Math.pow(nb, PULL_EXP) * e.strength * sm * fit * PULL_SCALE * momentum * (focus?.get(a.id) ?? 1);
         pull.get(a.id)![lang.id] = (pull.get(a.id)![lang.id] ?? 0) + push;
       }
     }
@@ -257,7 +386,7 @@ export function advanceTurn(state: GameState): void {
         inc *= 0.85 + 0.3 * mutualIntelligibility(lang, domLang);
       }
       const share = loc.totalSpeakers > 0 ? cur / loc.totalSpeakers : 0;
-      const gm = gripMod(up, playerIs(lang.id)) * rivalMod.get(lang.id)!.grip;
+      const gm = gripMod(upgradesOf(lang, state), playerIs(lang.id)) * rivalMod.get(lang.id)!.grip;
       const out = cur * OUTFLOW_RATE * (1.4 - share) / gm * (0.4 + conn);
       let next = cur + inc - out;
       if (next < 0) next = 0;
@@ -292,6 +421,7 @@ export function advanceTurn(state: GameState): void {
   // 4. Borrowing: a tongue that invests in Meaning lifts words from rivals it
   // shares ground with. The lexicon grows by contact, not by conquest.
   borrowWords(state, rng);
+  borrowWordsRivals(state, rng);
 
   // 5. Events: plague, migration, conquest — shocks that move speakers and
   // rattle the ecology.
@@ -307,7 +437,7 @@ export function advanceTurn(state: GameState): void {
     for (const lang of state.languages) {
       const cur = loc.speakers[lang.id] ?? 0;
       if (cur <= 0) continue;
-      const dm = driftMod(up, playerIs(lang.id));
+      const dm = driftMod(upgradesOf(lang, state));
       const rate = DRIFT_BASE * Math.pow(isolation, DRIFT_ISOLATION_POWER) / resist * dm;
       loc.drift[lang.id] = Math.min(1, (loc.drift[lang.id] ?? 0) + rate);
 
@@ -318,7 +448,7 @@ export function advanceTurn(state: GameState): void {
         !lang.isDialect &&
         rng.chance(0.25)
       ) {
-        const child = spawnRival(lang, loc, rng);
+        const child = spawnRival(lang, loc, rng, state.turn);
         spawned.push(child);
         // Move the local speakers to the child.
         loc.speakers[child.id] = cur;
@@ -347,6 +477,16 @@ export function advanceTurn(state: GameState): void {
   player.salienceEarned = computeSalience(player, state);
   state.salience += player.salienceEarned;
 
+  // 9b. Rival economy: rivals earn salience on the same formula — at a fraction
+  // of the player's rate, and only from turn 5, so the early game stays pure
+  // competition — and spend it on their own tiers, stance-driven. A rival that
+  // cannot afford anything banks its salience; the arms race compounds.
+  for (const lang of state.languages) {
+    if (!lang.alive || lang.id === state.playerLanguage) continue;
+    lang.salience += computeSalience(lang, state) * RIVAL_EARN_FRACTION;
+    if (state.turn >= RIVAL_INVEST_FROM) spendRivalSalience(lang, state);
+  }
+
   // 10. News.
   reportNews(state, before);
 
@@ -354,7 +494,7 @@ export function advanceTurn(state: GameState): void {
   checkOutcome(state);
 }
 
-function spawnRival(parent: Language, loc: Location, rng: Rng): Language {
+function spawnRival(parent: Language, loc: Location, rng: Rng, turn: number): Language {
   const id = `lang_${hashString(parent.name + loc.id + state_turn_salt(rng)) % 100000}`;
   // A branching tongue inherits its parent's lexicon and grammar, adapts its bias
   // to the new place, and its speech structurally drifts a little.
@@ -378,6 +518,17 @@ function spawnRival(parent: Language, loc: Location, rng: Rng): Language {
     driftMean: 0,
     overextension: 0,
     salienceEarned: 0,
+    // A branching tongue carries a weakened slice of its parent's craft, and
+    // starts out pushing.
+    salience: 0,
+    invested: {
+      sound: Math.max(0, parent.invested.sound - 1),
+      form: Math.max(0, parent.invested.form - 1),
+      meaning: Math.max(0, parent.invested.meaning - 1),
+    },
+    stance: "expand",
+    stanceSince: turn,
+    prevStrongholds: 0,
     alive: true,
   };
 }
@@ -438,7 +589,7 @@ function tryFusion(state: GameState, loc: Location, rng: Rng): Language | null {
   // Two tongues fuse more readily the more intelligible they are to one another.
   const mi = mutualIntelligibility(a, b);
   if (!rng.chance(0.05 * (0.7 + 0.6 * mi))) return null;
-  const creole = spawnCreole(a, b, loc, rng);
+  const creole = spawnCreole(a, b, loc, rng, state.turn);
   state.news.push({
     turn: state.turn,
     text: `${a.name} and ${b.name} fuse at ${loc.name} into a creole — ${creole.name}.`,
@@ -446,7 +597,7 @@ function tryFusion(state: GameState, loc: Location, rng: Rng): Language | null {
   return creole;
 }
 
-function spawnCreole(a: Language, b: Language, loc: Location, rng: Rng): Language {
+function spawnCreole(a: Language, b: Language, loc: Location, rng: Rng, turn: number): Language {
   const id = `lang_${hashString(a.name + b.name + loc.id + state_turn_salt(rng)) % 100000}`;
   // The creole's lexicon is the union of both parents' words, deduplicated by
   // word; its fields are the stronger of each parent's; its grammar is a seeded
@@ -482,6 +633,17 @@ function spawnCreole(a: Language, b: Language, loc: Location, rng: Rng): Languag
     driftMean: 0,
     overextension: 0,
     salienceEarned: 0,
+    // A creole inherits the stronger parent's investment in each branch —
+    // fusion carries the best of both tongues' craft.
+    salience: 0,
+    invested: {
+      sound: Math.max(a.invested.sound, b.invested.sound),
+      form: Math.max(a.invested.form, b.invested.form),
+      meaning: Math.max(a.invested.meaning, b.invested.meaning),
+    },
+    stance: "compete",
+    stanceSince: turn,
+    prevStrongholds: 0,
     alive: true,
   };
   // The creole is born from the speakers of both tongues at this place.
@@ -530,6 +692,53 @@ function borrowWords(state: GameState, rng: Rng): void {
         player.lexicon.fields[entry.field] = Math.min(1, player.lexicon.fields[entry.field] + 0.05);
         borrowed++;
         state.news.push({ turn: state.turn, text: `${player.name} borrows "${entry.word}" from ${lang.name}.` });
+      }
+    }
+  }
+}
+
+/**
+ * Rivals with meaning invest borrow too: a rival lifts words from tongues it
+ * shares ground with, most readily the most intelligible. Rival-to-rival
+ * contact converges the lexicon — and makes creoles more plausible over time.
+ * Only borrowing from the player's tongue is reported; rival-to-rival contact
+ * stays silent but visible in the lexicon.
+ */
+function borrowWordsRivals(state: GameState, rng: Rng): void {
+  const player = state.languages.find((l) => l.id === state.playerLanguage);
+  for (const lang of state.languages) {
+    if (!lang.alive || lang.id === state.playerLanguage) continue;
+    const tier = lang.invested.meaning;
+    if (tier <= 0) continue;
+    let borrowed = 0;
+    for (const loc of state.locations) {
+      if (borrowed >= tier) break;
+      const ownN = loc.speakers[lang.id] ?? 0;
+      if (ownN <= 0) continue;
+      for (const other of state.languages) {
+        if (borrowed >= tier) break;
+        if (other.id === lang.id || !other.alive) continue;
+        const otherN = loc.speakers[other.id] ?? 0;
+        if (otherN <= 0) continue;
+        // Mutual intelligibility makes the lift easier, as it does for the player.
+        const mi = mutualIntelligibility(lang, other);
+        if (!rng.chance(0.15 * tier * (0.5 + mi))) continue;
+        const candidates = other.lexicon.entries.filter(
+          (e) => !lang.lexicon.entries.some((le) => le.word === e.word),
+        );
+        if (candidates.length === 0) continue;
+        const entry = rng.pick(candidates);
+        if (!entry) continue;
+        lang.lexicon.entries.push({ word: entry.word, field: entry.field, origin: other.id, turn: state.turn });
+        rebuildWords(lang.lexicon);
+        lang.lexicon.fields[entry.field] = Math.min(1, lang.lexicon.fields[entry.field] + 0.05);
+        borrowed++;
+        if (player && other.id === player.id) {
+          state.news.push({
+            turn: state.turn,
+            text: `${lang.name} borrows "${entry.word}" from ${player.name}.`,
+          });
+        }
       }
     }
   }
@@ -718,6 +927,15 @@ export function applyUpgrade(state: GameState, branch: keyof Upgrades): boolean 
 export function setPlayerLanguage(state: GameState, langId: string): boolean {
   const lang = state.languages.find((l) => l.id === langId);
   if (!lang || !lang.alive) return false;
+  // Taking up another tongue carries its craft: its invested tiers fold into
+  // the player's upgrades (strongest per branch wins) and its banked salience
+  // joins the pool. No craft is lost to the switch.
+  for (const branch of Object.keys(lang.invested) as UpgradeBranch[]) {
+    state.upgrades[branch] = Math.max(state.upgrades[branch], lang.invested[branch]);
+  }
+  state.salience += lang.salience;
+  lang.invested = { sound: 0, form: 0, meaning: 0 };
+  lang.salience = 0;
   state.playerLanguage = langId;
   state.news.push({ turn: state.turn, text: `You take up ${lang.name} as your own tongue.` });
   return true;

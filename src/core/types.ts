@@ -120,6 +120,17 @@ export interface Language {
   overextension: number;
   /** salience earned last turn (for the player's tongue) */
   salienceEarned: number;
+  // --- Rival agency ----------------------------------------------------------
+  /** the rival's own salience pool, earned each turn and spent on its own tiers */
+  salience: number;
+  /** tiers this tongue has bought for itself — rivals invest like the player does */
+  invested: Upgrades;
+  /** what this rival is doing about it */
+  stance: RivalStance;
+  /** the turn the current stance was adopted — stance commitment is measured from here */
+  stanceSince: number;
+  /** stronghold count as of the previous recompute — loss of ground is detected by comparison */
+  prevStrongholds: number;
   alive: boolean;
 }
 
@@ -130,6 +141,14 @@ export interface Upgrades {
   form: number;
   meaning: number;
 }
+
+/**
+ * What a rival tongue is doing about it. Rivals commit to a stance for a few
+ * turns at a time — commitment reads as character, and it makes the ecology
+ * legible: you can watch a rival dig in, watch it push, watch it lean on a
+ * stronger neighbour.
+ */
+export type RivalStance = "expand" | "consolidate" | "compete" | "borrow";
 
 export interface NewsItem {
   turn: number;

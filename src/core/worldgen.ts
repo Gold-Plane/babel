@@ -171,6 +171,11 @@ function seedLanguage(
     driftMean: 0,
     overextension: 0,
     salienceEarned: 0,
+    salience: 0,
+    invested: { sound: 0, form: 0, meaning: 0 },
+    stance: "compete",
+    stanceSince: 0,
+    prevStrongholds: 0,
     alive: true,
   };
 
@@ -233,6 +238,9 @@ export function recomputeAggregates(state: GameState): void {
   }
 
   for (const lang of state.languages) {
+    // Remember the pre-rebuild stronghold count: the rival stance machine
+    // detects "lost ground last turn" by comparing this against the current count.
+    lang.prevStrongholds = lang.strongholds.length;
     lang.speakers = 0;
     lang.strongholds = [];
     lang.dialects = [];

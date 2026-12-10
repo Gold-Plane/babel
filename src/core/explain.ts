@@ -2,7 +2,7 @@
 
 import { GameState } from "./types.js";
 import { geoFit } from "./geography.js";
-import { mutualIntelligibility } from "./sim.js";
+import { mutualIntelligibility, computeFocus } from "./sim.js";
 
 export interface WhyResult {
   lines: string[];
@@ -45,6 +45,16 @@ export function whyAt(state: GameState, langId: string, locId: string): WhyResul
 
   // Prestige.
   lines.push(`Prestige of ${lang.name}: ${lang.prestige}.`);
+
+  // Rival agenda — and whether this place is where it is pushing.
+  if (lang.id !== state.playerLanguage && lang.alive) {
+    const focus = computeFocus(lang, state, lang.stance);
+    const here = focus.get(locId);
+    lines.push(
+      `Agenda: ${lang.name} is in ${lang.stance} stance (since t${lang.stanceSince})` +
+        (here ? ` — and it is pushing here this turn (focus ×${here.toFixed(2)}).` : "."),
+    );
+  }
 
   return { lines };
 }
@@ -114,6 +124,20 @@ export function whyLanguage(state: GameState, langId: string): WhyResult {
   lines.push(`  Speakers: ${Math.round(lang.speakers)} (${Math.round((lang.speakers / (state.worldSpeakers || 1)) * 100)}% of the world)`);
   lines.push(`  Strongholds: ${lang.strongholds.length}  Fringes: ${lang.dialects.length}  Overextension: ${(lang.overextension * 100).toFixed(0)}%`);
   lines.push(`  Prestige: ${lang.prestige}  Drift mean: ${(lang.driftMean * 100).toFixed(0)}%`);
+  // Rival agency — what this tongue is doing about it.
+  if (lang.id !== state.playerLanguage) {
+    const inv = lang.invested;
+    const flavor: Record<string, string> = {
+      expand: "pushing at the frontier",
+      consolidate: "digging in at home",
+      borrow: "leaning on an intelligible neighbour",
+      compete: "holding its ground",
+    };
+    lines.push(
+      `  Agenda: ${lang.stance} since t${lang.stanceSince} — ${flavor[lang.stance] ?? lang.stance}. ` +
+        `Invested: sound ${inv.sound}, form ${inv.form}, meaning ${inv.meaning}. Banks ${Math.round(lang.salience)} salience.`,
+    );
+  }
   // Grammar — the structural skeleton.
   const g = lang.grammar;
   lines.push(

@@ -101,9 +101,13 @@ Any name takes a partial match — `why Mark Isvik` finds Markmál at Isvik.
   too wide and **overextension** cuts your salience and births dialects — and,
   given enough isolation and drift, dialects become independent rivals. Your
   expansion seeds your competitors.
-- **Rivals act.** They do not sit still: a tongue that is overextended
-  consolidates, a thin one expands, otherwise it competes. The ecology is
-  inhabited, not merely diffused.
+- **Rivals act — and invest.** Every rival runs its own economy: it earns
+  salience, commits to a stance (expand / consolidate / compete / borrow), and
+  spends on its own tiers of sound, form and meaning. A tongue that loses ground
+  digs in; a thin one pushes the frontier; an established one leans on a
+  stronger, intelligible neighbour and borrows its words. Their agendas are
+  legible — in the news, in `inspect`, in the legend — so you can read the board
+  and plan around them. The ecology is inhabited, not merely diffused.
 - **Tongues fuse.** Where two tongues both hold ground, they can fuse into a
   **creole** — a new tongue blending both. Fusion is a path to victory that is
   not absorption: two making something neither was.
@@ -192,7 +196,7 @@ seed are byte-identical. The test suite checks it.
 
 ## Status
 
-MVP, third pass. The full loop plays in **two interfaces** — a CLI and a web
+MVP, fifth pass. The full loop plays in **two interfaces** — a CLI and a web
 graphical interface over the same engine: seeded worlds, a living ecology of
 rival tongues that act on their own, geography-derived lexicons **and grammar**,
 mutual intelligibility gating uptake and fusion, borrowing that leaves
@@ -206,6 +210,16 @@ The third pass deepened the languages — rich lexicons with semantic fields and
 etymologies, per-tongue grammar profiles that drift structurally on fringes —
 and gave the web interface a rendered terrain map and a designed game shell:
 title screen, animated turn resolution, a HUD that pulses as the turn advances.
+The fourth pass repainted that terrain as pixel art — a dithered, biome-true
+landmass with rivers, snow-caps and forest texture — and fixed the worldgen
+geography so the crossroads reads as a crossroads.
+
+The fifth pass gave the rivals minds of their own. Every rival now earns and
+spends its own salience, commits to a stance for a few turns at a time, pushes
+at a chosen frontier, leans on stronger neighbours, borrows their words, and
+shows its agenda in the news, the detail cards and the legend. The player's
+crossroads footing was strengthened to match, and rival investment is paced by
+generations so the arms race compounds without running away.
 
 Balance is deliberate but tunable — the constants at the top of `src/core/sim.ts`
 are the dials, and `src/tests/balance_probe.ts` reports no-play vs scripted-play
@@ -213,6 +227,8 @@ outcomes across seeds. The second pass gave the player a small permanent footing
 so an un-upgraded first run is not instantly eroded, calmed early rival
 expansion, gated creoles until the ecology settles, and deduplicated the news
 log; the third pass softened mutual-intelligibility uptake so the depth cost
-only a few points of scripted share.
+only a few points of scripted share; the fifth pass re-balanced around rival
+agency — scripted play still wins decisively (~t15, 50–90% share), no-play is
+still punished, and the wins are bigger than before.
 
 See `design.md` for the vision and the mechanics behind it.

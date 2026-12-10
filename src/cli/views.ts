@@ -80,8 +80,9 @@ export function renderLegend(state: GameState): string {
     const c = colorFor(i);
     const mark = lang.id === state.playerLanguage ? " ★" : "";
     const dead = lang.alive ? "" : `${DIM} (finished)${RESET}`;
+    const stance = lang.alive && lang.id !== state.playerLanguage && lang.stance ? ` · ${lang.stance}` : "";
     lines.push(
-      `  ${c}■ ${lang.name}${mark}${RESET}${c}${abbr(lang.name)}${RESET} — ${Math.round(lang.speakers)} speakers, ${lang.strongholds.length} strongholds, ${lang.dialects.length} fringes${dead}`,
+      `  ${c}■ ${lang.name}${mark}${RESET}${c}${abbr(lang.name)}${RESET} — ${Math.round(lang.speakers)} speakers, ${lang.strongholds.length} strongholds, ${lang.dialects.length} fringes${stance}${dead}`,
     );
   });
   return lines.join("\n");
@@ -130,6 +131,12 @@ export function renderLanguage(state: GameState, langId: string): string {
   lines.push(`  Speakers: ${Math.round(lang.speakers)} (${Math.round((lang.speakers / (state.worldSpeakers || 1)) * 100)}% of world)`);
   lines.push(`  Strongholds: ${lang.strongholds.length} · Fringes: ${lang.dialects.length} · Overextension: ${(lang.overextension * 100).toFixed(0)}%`);
   lines.push(`  Prestige: ${lang.prestige} · Drift mean: ${(lang.driftMean * 100).toFixed(0)}%`);
+  if (lang.id !== state.playerLanguage && lang.alive && lang.stance) {
+    const inv = lang.invested;
+    lines.push(
+      `  Agenda: ${lang.stance} since t${lang.stanceSince} · invested sound ${inv.sound} / form ${inv.form} / meaning ${inv.meaning} · banks ${Math.round(lang.salience)} salience`,
+    );
+  }
   lines.push(`  Bias: ${lang.lexicon.bias.join(", ")}`);
   lines.push(`  Words: ${lang.lexicon.words.slice(0, 10).join(", ")}`);
   return lines.join("\n");

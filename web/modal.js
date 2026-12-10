@@ -79,6 +79,13 @@ function openLang(langId) {
   html += kv("Overextension", pct(lang.overextension));
   html += kv("Prestige", String(lang.prestige));
   html += kv("Drift mean", pct(lang.driftMean));
+  if (lang.alive && lang.id !== state.playerLanguage && lang.stance) {
+    const inv = lang.invested;
+    html += kv(
+      "Agenda",
+      `${lang.stance} since t${lang.stanceSince} · invested sound ${inv.sound} / form ${inv.form} / meaning ${inv.meaning} · banks ${Math.round(lang.salience)}`,
+    );
+  }
   html += kv("Grammar", grammarStr);
   html += kv("Lexical fields", fields.join(", ") || "none");
   html += kv("Bias", lang.lexicon.bias.join(", "));

@@ -162,12 +162,21 @@ browser is just a window onto it.
    carries a small permanent spread and grip edge that rivals do not, so an
    un-upgraded first run is not instantly eroded. Upgrades stack on top of this
    footing; it is a floor, not a ceiling.
-1. **Rival AI.** Each rival picks a stance from its state: overextended →
-   consolidate (grip strongholds, spread less); thin **and past the first
-   generations** → expand (push gently); otherwise compete. Expansion is gated
-   off for the first two turns and kept mild, so the early game is breathing
-   room rather than a rival avalanche. The player is steered by upgrades instead.
-   This is the light strategic layer that makes the ecology feel inhabited.
+1. **Rival AI.** Rivals act on their own economy and their own read of the
+   board. Each rival earns salience like the player does — at a fraction of the
+   player's rate, and only from turn 5, so the early game is breathing room —
+   and spends it on its own tiers of sound, form and meaning, paced by
+   generations so a rich tongue cannot buy its whole profile in the first
+   generations. It commits to a **stance** for a few turns at a time: a thin
+   tongue **expands** (pushes the frontier, with a pull bonus on places adjacent
+   to what it holds); a tongue that has lost ground or grown overextended
+   **consolidates** (grips its strongholds, with a pull bonus at home); an
+   established tongue sharing ground with a stronger, intelligible neighbour
+   **borrows** (leans in, invests in meaning, lifts words from it); otherwise it
+   **compete**. Hard triggers — lost ground, deep overextension — override the
+   commitment clock; soft changes wait it out. Commitment is what makes them
+   read as opponents rather than weather. Their agendas are legible: in the
+   news, in `inspect`, in the legend, on the web detail card.
 2. **Pull.** Each place draws speakers from its neighbours, per tongue. Pull is
    **sublinear in speakers** (diminishing returns on dominance) but carries
    **momentum** — every stronghold a tongue holds lifts its pull, so a tongue
@@ -219,9 +228,11 @@ browser is just a window onto it.
 - **Meaning** (lexicon/semantics): more borrowing, wider geographic range, more
   prestige. The "stickiness" branch — expensive, prestige-driven.
 
-Each branch has five tiers; cost escalates per tier. Only the player's tongue is
-steered by upgrades; rivals spread, compete, drift and fracture by the same
-engine without knobs.
+Each branch has five tiers; cost escalates per tier. The player's tongue is
+steered by bought upgrades; rivals invest on their own economy — same branches,
+same cost curve, coarser steps, paced by generations — and rival-to-rival
+borrowing converges the lexicon by contact, which makes creoles more plausible
+as the world ages.
 
 ### Win and loss
 
@@ -244,9 +255,6 @@ civilisation simulator Babel's author already maintains, pointed at language.
 
 ## What is deliberately not here yet
 
-- **Rivals that spend.** Rivals take a stance each turn (consolidate / expand /
-  compete), but they do not yet bank and spend their own salience on upgrades the
-  way the player does. A deeper rival economy is a later phase.
 - **Creole naming and polish.** Creoles are born with a blunt portmanteau name;
   a proper creole naming scheme and richer creole behaviour are deferred.
 - **Deeper cartography.** The terrain map is now pixel art — a dithered,
@@ -267,9 +275,10 @@ Balance lives in the constants at the top of `src/core/sim.ts`: diffusion,
 outflow, capacity, the sublinear pull exponent and scale, momentum per
 stronghold, drift base and isolation power, the dialect and rival thresholds,
 the absorb floor, the minimum turn before a dominance win, the stalemate breaker,
-the player's permanent spread and grip footing, the rival expansion multiplier
-and its turn gate, the creole fusion rate and turn gate, and the
-mutual-intelligibility uptake and fusion ranges. They are the tuning bed;
-`src/tests/balance_probe.ts` reports no-play vs scripted-play outcomes across
-a dozen seeds so a change can be felt before it is shipped. The MVP is
-deliberately playable, not final.
+the player's permanent spread and grip footing, the rival stance multipliers and
+focus bonuses, the rival earn fraction, the turn it starts investing from, the
+stance commitment length and the generation-paced tier ceiling, the creole
+fusion rate and turn gate, and the mutual-intelligibility uptake and fusion
+ranges. They are the tuning bed; `src/tests/balance_probe.ts` reports no-play
+vs scripted-play outcomes across a dozen seeds so a change can be felt before
+it is shipped. The MVP is deliberately playable, not final.

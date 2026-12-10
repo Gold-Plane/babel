@@ -2,10 +2,13 @@
 // Run: npm test  (compiles then runs dist/tests/run_tests.js)
 
 import { generateWorld, recomputeAggregates } from "../core/worldgen.js";
-import { advanceTurn, applyUpgrade, upgradeCost, setPlayerLanguage, mutualIntelligibility } from "../core/sim.js";
+import { advanceTurn, applyUpgrade, upgradeCost, setPlayerLanguage, mutualIntelligibility, rivalStance, computeFocus } from "../core/sim.js";
 import { whyAt, whyDrift, whyOverextension, whyContact } from "../core/explain.js";
 import { saveGame, loadGame, deleteSave } from "../core/save.js";
-import { GameState } from "../core/types.js";
+import { GameState, MAX_TIER } from "../core/types.js";
+import { writeFileSync, mkdirSync, existsSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 
 let passed = 0;
 let failed = 0;
@@ -320,6 +323,115 @@ section("Deep language");
   // whyContact returns lines.
   const contact = whyContact(s, s.playerLanguage);
   check("whyContact returns lines", contact.lines.length > 0);
+}
+
+// --- Rival agency (fifth pass) ------------------------------------------------
+section("Rival agency");
+{
+  // Rivals run their own economy: they earn salience and invest their own tiers.
+  const s = generateWorld("rival", 101);
+  runTurns(s, 30);
+  const rivals = s.languages.filter((l) => l.id !== s.playerLanguage && l.alive);
+  const anyBanked = rivals.some((l) => l.salience > 0);
+  const anyInvested = rivals.some((l) => l.invested.sound + l.invested.form + l.invested.meaning > 0);
+  check("rivals earn salience", anyBanked || anyInvested);
+  check("rivals invest their own salience", anyInvested);
+
+  // Tier cap holds even with a huge bank.
+  for (const l of rivals) l.salience = 100000;
+  runTurns(s, 20);
+  check(
+    "rival tiers cap at MAX_TIER",
+    rivals.every((l) => l.invested.sound <= MAX_TIER && l.invested.form <= MAX_TIER && l.invested.meaning <= MAX_TIER),
+  );
+
+  // Stance commitment: a freshly adopted stance holds even if the facts waver.
+  const w = generateWorld("stance", 103);
+  const r = w.languages[0];
+  r.stance = "consolidate";
+  r.stanceSince = w.turn;
+  r.overextension = 0;
+  r.prevStrongholds = 0;
+  check("commitment holds a fresh stance", rivalStance(r, w) === "consolidate");
+  // A hard trigger (lost ground) overrides the commitment clock.
+  r.stance = "expand";
+  r.stanceSince = w.turn;
+  r.prevStrongholds = r.strongholds.length + 1; // it just lost one
+  check("hard trigger overrides commitment", rivalStance(r, w) === "consolidate");
+
+  // Focus: expand leans on the frontier, consolidate reinforces the core.
+  const f = generateWorld("focus", 107);
+  const fr = f.languages[1];
+  fr.strongholds = [f.locations[0].id];
+  const expandFocus = computeFocus(fr, f, "expand");
+  const heldSet = new Set(fr.strongholds);
+  check("expand focuses on frontier, not home", expandFocus.size > 0 && [...expandFocus.keys()].every((id) => !heldSet.has(id)));
+  const consFocus = computeFocus(fr, f, "consolidate");
+  check("consolidate focuses on home", consFocus.size === 1 && consFocus.has(f.locations[0].id));
+  check("compete has no focus", computeFocus(fr, f, "compete").size === 0);
+
+  // Rival borrowing: rivals with meaning lift words from tongues they share ground with.
+  const b = generateWorld("rborrow", 109);
+  for (const l of b.languages) {
+    if (l.id !== b.playerLanguage) {
+      l.invested.meaning = 1;
+      l.salience = 500;
+    }
+  }
+  runTurns(b, 40);
+  const anyBorrow = b.languages.some(
+    (l) => l.id !== b.playerLanguage && l.lexicon.entries.some((e) => e.origin !== "native" && e.origin !== l.id),
+  );
+  check("rivals borrow words too", anyBorrow);
+
+  // News: rival investment is reported, and deduplicated.
+  const n = generateWorld("rnews", 113);
+  runTurns(n, 60);
+  check("rival investment is reported", n.news.some((it) => /deepens its speech/.test(it.text)));
+
+  // Saving: a v1 save (pre-agency) loads with the new fields filled in.
+  const m = generateWorld("migrate", 127);
+  runTurns(m, 5);
+  const payload = { version: 1, state: JSON.parse(JSON.stringify(m)) };
+  for (const l of payload.state.languages) {
+    delete l.salience;
+    delete l.invested;
+    delete l.stance;
+    delete l.stanceSince;
+    delete l.prevStrongholds;
+  }
+  const savesDir = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "saves");
+  if (!existsSync(savesDir)) mkdirSync(savesDir, { recursive: true });
+  writeFileSync(join(savesDir, "test_v1.json"), JSON.stringify(payload), "utf8");
+  const loaded = loadGame("test_v1");
+  check("v1 save loads", loaded !== null);
+  if (loaded) {
+    const l0 = loaded.languages[0];
+    check("migration fills invested", !!l0.invested && l0.invested.sound === 0 && l0.invested.form === 0 && l0.invested.meaning === 0);
+    check("migration fills stance", l0.stance === "compete" && l0.stanceSince === 0);
+    check("migration fills salience pool", l0.salience === 0);
+    check("migration fills prevStrongholds", l0.prevStrongholds === l0.strongholds.length);
+  }
+  deleteSave("test_v1");
+
+  // Taking up a rival's tongue carries its craft and its bank.
+  const p = generateWorld("pickcraft", 131);
+  const rival = p.languages[0];
+  rival.invested = { sound: 2, form: 1, meaning: 0 };
+  rival.salience = 77;
+  const beforeUp = p.upgrades.sound;
+  const beforeSal = p.salience;
+  setPlayerLanguage(p, rival.id);
+  check("taking a tongue carries its craft", p.upgrades.sound === Math.max(beforeUp, 2));
+  check("taking a tongue carries its bank", p.salience === beforeSal + 77);
+  check("the taken tongue's pool empties into yours", rival.salience === 0);
+
+  // The explain layer surfaces the agenda.
+  const ex = generateWorld("rexplain", 137);
+  runTurns(ex, 10);
+  const er = ex.languages.find((l) => l.id !== ex.playerLanguage)!;
+  const why = whyAt(ex, er.id, ex.locations.find((l) => (l.speakers[er.id] ?? 0) > 0)?.id ?? er.origin);
+  check("whyAt mentions the rival's agenda", why.lines.some((l) => l.includes("Agenda")));
 }
 
 // --- Summary ---------------------------------------------------------------
